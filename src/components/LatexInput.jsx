@@ -1,4 +1,4 @@
-import { useRef, useMemo, useEffect } from 'react';
+import { useRef, useMemo, useEffect, useState } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import CodeMirror from '@uiw/react-codemirror';
 import { StreamLanguage } from '@codemirror/language';
@@ -12,6 +12,7 @@ import { EXAMPLES, ASCII_EXAMPLES } from '../data/examples';
 import { makeLatexCompletionSource } from '../data/latexCompletions';
 import { makeAsciimathCompletionSource } from '../data/asciimathCompletions';
 import { asciimathLanguage } from '../data/asciimathMode';
+import { HandwritingPanel } from './HandwritingPanel';
 
 const bracketStyle = { tag: t.bracket, color: '#CB4B16', fontWeight: '600' };
 
@@ -23,6 +24,8 @@ export function LatexInput({ value, onChange, onRender, inputMode, onModeChange,
   const debounceRef = useRef(null);
   const onRenderRef = useRef(onRender);
   useEffect(() => { onRenderRef.current = onRender; }, [onRender]);
+
+  const [handwriting, setHandwriting] = useState(false);
 
   const cmViewRef = useRef(null);
   function focusEditor() { setTimeout(() => cmViewRef.current?.focus(), 0); }
@@ -90,6 +93,15 @@ export function LatexInput({ value, onChange, onRender, inputMode, onModeChange,
           />
         </label>
         <button
+          className="hw-open-btn"
+          title={t.hwOpen}
+          aria-label={t.hwOpen}
+          onClick={() => setHandwriting(true)}
+        >
+          <i className="ti ti-writing" aria-hidden="true" />
+          <span>{t.hwOpenShort}</span>
+        </button>
+        <button
           className="clear-btn"
           title={t.clearContent}
           onClick={() => { onChange(''); clearTimeout(debounceRef.current); onRenderRef.current(''); focusEditor(); }}
@@ -134,6 +146,13 @@ export function LatexInput({ value, onChange, onRender, inputMode, onModeChange,
         className="cm-latex-editor"
         placeholder={placeholder}
       />
+      {handwriting && (
+        <HandwritingPanel
+          inputMode={inputMode}
+          onAccept={code => { handleExample(code); focusEditor(); }}
+          onClose={() => setHandwriting(false)}
+        />
+      )}
     </div>
   );
 }
