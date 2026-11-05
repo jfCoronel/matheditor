@@ -11,6 +11,8 @@ export const translations = {
     // LatexInput
     panelSource: 'Fuente',
     clearContent: 'Borrar contenido',
+    copyCode: (mode) => `Copiar el código ${mode} al portapapeles`,
+    copied: '¡Copiado!',
     examplesPlaceholder: 'Ejemplos de ecuaciones…',
     placeholderLatex: 'Escribe tu ecuación en LaTeX aquí... Por ejemplo: E = mc^2',
     placeholderAsciimath: 'Escribe tu ecuación en ASCIIMath aquí... Por ejemplo: E = m c^2',
@@ -149,6 +151,8 @@ export const translations = {
     // LatexInput
     panelSource: 'Source',
     clearContent: 'Clear content',
+    copyCode: (mode) => `Copy the ${mode} code to the clipboard`,
+    copied: 'Copied!',
     examplesPlaceholder: 'Equation examples…',
     placeholderLatex: 'Type your LaTeX equation here... For example: E = mc^2',
     placeholderAsciimath: 'Type your ASCIIMath equation here... For example: E = m c^2',

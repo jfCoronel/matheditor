@@ -26,6 +26,29 @@ export function LatexInput({ value, onChange, onRender, inputMode, onModeChange,
   useEffect(() => { onRenderRef.current = onRender; }, [onRender]);
 
   const [handwriting, setHandwriting] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copiedTimerRef = useRef(null);
+  useEffect(() => () => clearTimeout(copiedTimerRef.current), []);
+
+  async function copyCode() {
+    const text = (editorValueRef.current || '').trim();
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // Sin Clipboard API (contexto no seguro, permiso denegado): el método antiguo
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.cssText = 'position:fixed;opacity:0';
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+    }
+    setCopied(true);
+    clearTimeout(copiedTimerRef.current);
+    copiedTimerRef.current = setTimeout(() => setCopied(false), 1500);
+  }
 
   const cmViewRef = useRef(null);
   function focusEditor() { setTimeout(() => cmViewRef.current?.focus(), 0); }
@@ -100,6 +123,15 @@ export function LatexInput({ value, onChange, onRender, inputMode, onModeChange,
         >
           <i className="ti ti-writing" aria-hidden="true" />
           <span>{t.hwOpenShort}</span>
+        </button>
+        <button
+          className={`copy-btn${copied ? ' copied' : ''}`}
+          title={copied ? t.copied : t.copyCode(inputMode === 'asciimath' ? 'AsciiMath' : 'LaTeX')}
+          aria-label={t.copyCode(inputMode === 'asciimath' ? 'AsciiMath' : 'LaTeX')}
+          disabled={!value.trim()}
+          onClick={copyCode}
+        >
+          <i className={`ti ${copied ? 'ti-check' : 'ti-copy'}`} aria-hidden="true" />
         </button>
         <button
           className="clear-btn"

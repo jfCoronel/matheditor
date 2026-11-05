@@ -284,6 +284,26 @@ main {
 
 .clear-btn:hover { background: #c0392b; border-color: #c0392b; color: #fff; }
 
+.copy-btn {
+  margin-left: 6px;
+  padding: 3px 6px;
+  background: var(--bg-2);
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-2);
+  cursor: pointer;
+  line-height: 0;
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.copy-btn:hover:not(:disabled) { background: var(--info-bg); border-color: var(--info-border); color: var(--info-text); }
+.copy-btn:disabled { opacity: 0.45; cursor: default; }
+.copy-btn.copied { color: var(--ok); border-color: var(--ok); }
+.copy-btn + .clear-btn { margin-left: 0; }
+.clear-btn + .ex-select { margin-left: 0; }
+
 /* ── Preview area ─────────────────────────────────────────── */
 #preview-box {
   min-height: 64px;
@@ -778,7 +798,6 @@ footer a:hover { text-decoration: underline; }
 }
 .hw-open-btn .ti { font-size: 15px; }
 .hw-open-btn:hover { background: var(--info-bg); border-color: var(--info-border); color: var(--info-text); }
-.hw-open-btn + .clear-btn + .ex-select { margin-left: 0; }
 
 .hw-overlay {
   position: fixed;
