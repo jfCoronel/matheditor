@@ -6,6 +6,7 @@ import { revertDocx } from '../utils/docxRevert';
 import { revertOdt } from '../utils/odtRevert';
 import { createMathRenderer } from '../utils/mathRender';
 import { pickDocument, saveDocument, outputName } from '../utils/docFile';
+import { Icon } from './Icon';
 
 // '_svg' for the documents where the expressions have become images, '_code' for
 // the way back. The suffix is part of the contract with the user, not a label:
@@ -95,16 +96,16 @@ export function ConvertDoc({ mjReady, font, onStatus }) {
       <div className="panel-label">{t.convertSectionTitle}</div>
       <div className="doc-convert">
         <button className="act-btn primary" onClick={() => start('svg')} disabled={disabled('svg')}>
-          <i className={`ti ${busy ? 'ti-loader-2' : 'ti-file-type-docx'}`} aria-hidden="true" />
+          <Icon name={busy ? 'loader-2' : 'file-type-docx'} />
           {busy ? t.convertingShort : t.convertToSvgButton}
         </button>
         <button className="act-btn" onClick={() => start('code')} disabled={disabled('code')}>
-          <i className="ti ti-file-code" aria-hidden="true" />
+          <Icon name="file-code" />
           {t.convertToCodeButton}
         </button>
         {pending && (
           <button className="act-btn" onClick={() => deliver(pending)} disabled={busy}>
-            <i className="ti ti-device-floppy" aria-hidden="true" />
+            <Icon name="device-floppy" />
             {t.saveDocButton}
           </button>
         )}

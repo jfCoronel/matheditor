@@ -31,7 +31,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
         runtimeCaching: [
           {
-            // MathJax y Tabler Icons desde CDN
+            // MathJax desde el CDN
             urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/.*/i,
             handler: 'CacheFirst',
             options: {
@@ -50,5 +50,10 @@ export default defineConfig({
   base: '/',
   define: {
     __APP_VERSION__: JSON.stringify(version),
+  },
+  test: {
+    // DOMParser y XMLSerializer para los módulos de documentos y de SVG
+    environment: 'jsdom',
+    include: ['src/**/*.test.{js,jsx}'],
   },
 });

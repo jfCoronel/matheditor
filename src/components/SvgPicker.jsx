@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
+import { Icon } from './Icon';
 
 function svgToDataUri(content) {
   return 'data:image/svg+xml;charset=utf-8,' +
@@ -34,7 +35,7 @@ function PickerItem({ svg, onSelect }) {
           title={t.viewSvgContent}
           onClick={() => setExpanded(v => !v)}
         >
-          <i className={`ti ti-${expanded ? 'chevron-up' : 'code'}`} aria-hidden="true" />
+          <Icon name={expanded ? 'chevron-up' : 'code'} />
         </button>
       )}
       {!svg.latex && expanded && (
@@ -66,7 +67,7 @@ export function SvgPicker({ items, onSelect, onClose }) {
           placeholder={t.searchPlaceholder}
         />
         <button className="svg-picker-close" onClick={onClose} aria-label={t.close}>
-          <i className="ti ti-x" aria-hidden="true" />
+          <Icon name="x" />
         </button>
       </div>
       <div className="svg-picker-list">

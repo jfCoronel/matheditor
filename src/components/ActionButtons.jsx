@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
+import { Icon } from './Icon';
 
 function mjFonts(t) {
   return [
@@ -78,15 +79,93 @@ function FontSelector({ font, onFontChange }) {
 const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
 const downloadShortcut = isMac ? '⌘S' : 'Ctrl+S';
 
-export function ActionButtons({ onDownloadSvg, fontSize, onFontSizeChange, font, onFontChange }) {
+// Botón de copiar que confirma con un ✓ durante un momento
+function CopyButton({ icon, label, title, onCopy, disabled }) {
+  const [done, setDone] = useState(false);
+  const timer = useRef(null);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  async function handleClick() {
+    if (await onCopy()) {
+      setDone(true);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => setDone(false), 1500);
+    }
+  }
+
+  return (
+    <button className="act-btn" onClick={handleClick} title={title} disabled={disabled}>
+      <Icon name={done ? 'check' : icon} />
+      {label}
+    </button>
+  );
+}
+
+function DisplaySelector({ display, onDisplayChange }) {
+  const { t } = useLanguage();
+  return (
+    <label className="font-size-control" title={t.styleTitle}>
+      <span>{t.styleLabel}</span>
+      <select
+        className="font-select"
+        value={display ? 'display' : 'inline'}
+        onChange={e => onDisplayChange(e.target.value === 'display')}
+      >
+        <option value="display">{t.styleDisplay}</option>
+        <option value="inline">{t.styleInline}</option>
+      </select>
+    </label>
+  );
+}
+
+// El color se aplica al soltar el selector (onBlur/change nativo), no en cada
+// movimiento: cada cambio vuelve a componer la ecuación con MathJax.
+function ColorInput({ color, onColorChange }) {
+  const { t } = useLanguage();
+  const [draft, setDraft] = useState(color);
+  useEffect(() => setDraft(color), [color]);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    const commit = () => onColorChange(el.value);
+    el.addEventListener('change', commit);
+    return () => el.removeEventListener('change', commit);
+  }, [onColorChange]);
+
+  return (
+    <label className="font-size-control" title={t.colorTitle}>
+      <span>{t.colorLabel}</span>
+      <input ref={ref} type="color" className="color-input" value={draft}
+             onChange={e => setDraft(e.target.value)} />
+    </label>
+  );
+}
+
+export function ActionButtons({
+  onDownloadSvg, onDownloadPng, onCopySvg, onCopyPng, onCopyMathml, canExport,
+  fontSize, onFontSizeChange, font, onFontChange, color, onColorChange, display, onDisplayChange,
+}) {
   const { t } = useLanguage();
   return (
     <div className="actions">
       <button className="act-btn primary" onClick={onDownloadSvg} data-shortcut={downloadShortcut}>
-        <i className="ti ti-download" aria-hidden="true" />
+        <Icon name="download" />
         {t.downloadSvg}
       </button>
+      <button className="act-btn" onClick={onDownloadPng} title={t.downloadPngTitle} disabled={!canExport}>
+        <Icon name="download" />
+        PNG
+      </button>
+      <CopyButton icon="copy" label={t.copySvg} title={t.copySvgTitle}
+                  onCopy={onCopySvg} disabled={!canExport} />
+      <CopyButton icon="photo" label={t.copyPng} title={t.copyPngTitle}
+                  onCopy={onCopyPng} disabled={!canExport} />
+      <CopyButton icon="math-function" label={t.copyMathml} title={t.copyMathmlTitle}
+                  onCopy={onCopyMathml} disabled={!canExport} />
       <span className="actions-spacer" />
+      <DisplaySelector display={display} onDisplayChange={onDisplayChange} />
+      <ColorInput color={color} onColorChange={onColorChange} />
       <FontSelector font={font} onFontChange={onFontChange} />
       <FontSizeInput fontSize={fontSize} onFontSizeChange={onFontSizeChange} />
     </div>

@@ -8,9 +8,10 @@ import { DropZone } from './components/DropZone';
 import { ConvertDoc } from './components/ConvertDoc';
 import { SvgPicker } from './components/SvgPicker';
 import { EXAMPLES } from './data/examples';
-import { buildExportSvg, applyPtDimensions, injectFilenameInSvg } from './utils/svgUtils';
+import { buildExportSvg, applyPtDimensions, injectFilenameInSvg, equationPng, DEFAULT_COLOR } from './utils/svgUtils';
 import { parseSvgForLatex } from './utils/svgLoader';
 import { extractSvgsFromDoc, DOC_EXTENSIONS } from './utils/docUtils';
+import { copyEquationSvg, copyEquationPng, copyEquationMathml } from './utils/clipboard';
 import { useMathJax } from './hooks/useMathJax';
 import { useLanguage } from './i18n/LanguageContext';
 
@@ -26,6 +27,8 @@ export default function App() {
   const [fontSize,         setFontSize]        = useState(12);
   const [inputMode,        setInputMode]       = useState('tex');
   const [equationName,     setEquationName]    = useState('');
+  const [color,            setColor]           = useState(DEFAULT_COLOR);
+  const [display,          setDisplay]         = useState(true);
 
   const [dark, setDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
 
@@ -49,6 +52,13 @@ export default function App() {
   const loadedFilenameRef  = useRef(null);
   const equationNameRef    = useRef('');
   const lastSvgElRef       = useRef(null);
+  const colorRef           = useRef(DEFAULT_COLOR);
+  const displayRef         = useRef(true);
+
+  // Lo que buildExportSvg necesita además de la fórmula, leído siempre de los refs
+  const exportSvg = (svgEl, formula, pt = fontSizeRef.current) => buildExportSvg(
+    svgEl, formula, pt, inputModeRef.current, fontRef.current, equationNameRef.current,
+    { color: colorRef.current, display: displayRef.current });
 
   useEffect(() => { fontRef.current = font; }, [font]);
 
@@ -80,7 +90,7 @@ export default function App() {
         : window.MathJax.tex2svgPromise;
       if (!renderFn) { setStatus(t.mathJaxNotReady, ''); return; }
 
-      const container = await renderFn.call(window.MathJax, trimmed, { display: true });
+      const container = await renderFn.call(window.MathJax, trimmed, { display: displayRef.current });
       if (renderIdRef.current !== myId) return;
 
       if (container.querySelector('[data-mml-node="merror"]')) {
@@ -96,11 +106,13 @@ export default function App() {
 
       lastSvgElRef.current = svgEl;
       setCurrentLatex(trimmed);
-      setCurrentSvgString(buildExportSvg(svgEl, trimmed, pt, inputModeRef.current, fontRef.current, equationNameRef.current));
+      setCurrentSvgString(exportSvg(svgEl, trimmed, pt));
 
       const preview = svgEl.cloneNode(true);
       applyPtDimensions(preview, pt);
       preview.style.cssText = 'max-width:100%; height:auto;';
+      // Negro es el valor por defecto: en la vista previa se deja el color del tema
+      if (colorRef.current !== DEFAULT_COLOR) preview.style.color = colorRef.current;
       setPreviewSvgHtml(preview.outerHTML);
       setPreviewError('');
 
@@ -121,7 +133,8 @@ export default function App() {
       const saved = localStorage.getItem('mj-restore');
       if (saved) {
         try {
-          const { formula, mode, fontSize: savedFontSize, name: savedName } = JSON.parse(saved);
+          const { formula, mode, fontSize: savedFontSize, name: savedName,
+                  color: savedColor, display: savedDisplay } = JSON.parse(saved);
           localStorage.removeItem('mj-restore');
           if (mode && mode !== 'tex') {
             inputModeRef.current = mode;
@@ -134,6 +147,14 @@ export default function App() {
           if (savedName) {
             equationNameRef.current = savedName;
             setEquationName(savedName);
+          }
+          if (savedColor) {
+            colorRef.current = savedColor;
+            setColor(savedColor);
+          }
+          if (savedDisplay === false) {
+            displayRef.current = false;
+            setDisplay(false);
           }
           src = formula;
         } catch { /* ignore */ }
@@ -151,6 +172,8 @@ export default function App() {
         mode: inputModeRef.current,
         fontSize: fontSizeRef.current,
         name: equationNameRef.current,
+        color: colorRef.current,
+        display: displayRef.current,
       }));
     }
     localStorage.setItem('mj-font', newFont);
@@ -168,11 +191,21 @@ export default function App() {
     equationNameRef.current = name;
     setEquationName(name);
     if (lastSvgElRef.current && currentLatex) {
-      setCurrentSvgString(buildExportSvg(
-        lastSvgElRef.current, currentLatex, fontSizeRef.current, inputModeRef.current, fontRef.current, name
-      ));
+      setCurrentSvgString(exportSvg(lastSvgElRef.current, currentLatex));
     }
   }, [currentLatex]);
+
+  const handleColorChange = useCallback((c) => {
+    colorRef.current = c;
+    setColor(c);
+    if (latexInputRef.current.trim()) renderLatex(latexInputRef.current);
+  }, [renderLatex]);
+
+  const handleDisplayChange = useCallback((d) => {
+    displayRef.current = d;
+    setDisplay(d);
+    if (latexInputRef.current.trim()) renderLatex(latexInputRef.current);
+  }, [renderLatex]);
 
   const handleModeChange = useCallback((mode) => {
     inputModeRef.current = mode;
@@ -188,10 +221,15 @@ export default function App() {
     setEquationName('');
   }, []);
 
-  const handleDownload = useCallback(async () => {
+  // format: 'svg' | 'png'. El nombre del SVG es el que se guarda en sus metadatos;
+  // el PNG toma el mismo con otra extensión y no lo cambia.
+  const handleDownload = useCallback(async (format = 'svg') => {
     if (isDownloadingRef.current) return;
     if (!currentSvgString) { setStatus(t.nothingToDownload, 'err'); return; }
     isDownloadingRef.current = true;
+
+    const ext = format === 'png' ? '.png' : '.svg';
+    const withExt = n => n.replace(/\.(svg|png)$/i, '') + ext;
 
     const safeFromName = equationNameRef.current.trim()
       .replace(/[^a-zA-Z0-9]/g, '_')
@@ -203,7 +241,24 @@ export default function App() {
       .substring(0, 30)
       .replace(/_+$/g, '') || t.defaultEquationName;
 
-    const suggestedName = loadedFilenameRef.current ?? `eq_${safeFromName || safeFromLatex}.svg`;
+    const suggestedName = withExt(loadedFilenameRef.current ?? `eq_${safeFromName || safeFromLatex}`);
+
+    const makeBlob = async (name) => format === 'png'
+      ? equationPng(currentSvgString, currentLatex)
+      : new Blob([injectFilenameInSvg(currentSvgString, name)], { type: 'image/svg+xml' });
+
+    const download = (blob, name) => {
+      const a    = document.createElement('a');
+      a.href     = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    };
+
+    const done = (name) => {
+      if (format === 'svg') loadedFilenameRef.current = name;
+      setStatus(t.downloaded(name), 'ok');
+    };
 
     // showSaveFilePicker shows a native "Save As" dialog on Chrome/Edge.
     // Safari declares the API but doesn't prompt for a filename, so we skip it there.
@@ -214,44 +269,60 @@ export default function App() {
         try {
           const handle = await window.showSaveFilePicker({
             suggestedName,
-            types: [{ description: 'SVG Image', accept: { 'image/svg+xml': ['.svg'] } }],
+            types: [format === 'png'
+              ? { description: 'PNG Image', accept: { 'image/png': ['.png'] } }
+              : { description: 'SVG Image', accept: { 'image/svg+xml': ['.svg'] } }],
           });
-          const finalSvg = injectFilenameInSvg(currentSvgString, handle.name);
+          const blob = await makeBlob(handle.name);
           try {
             const writable = await handle.createWritable();
-            await writable.write(finalSvg);
+            await writable.write(blob);
             await writable.close();
           } catch {
-            const blob = new Blob([finalSvg], { type: 'image/svg+xml' });
-            const a    = document.createElement('a');
-            a.href     = URL.createObjectURL(blob);
-            a.download = handle.name;
-            a.click();
-            setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+            download(blob, handle.name);
           }
-          loadedFilenameRef.current = handle.name;
-          setStatus(t.downloaded(handle.name), 'ok');
+          done(handle.name);
         } catch (e) {
           if (e.name !== 'AbortError') setStatus(e.message, 'err');
         }
       } else {
         const userInput = window.prompt(t.saveAsPrompt, suggestedName);
         if (userInput === null) return;
-        const chosen = (userInput.trim() || suggestedName).replace(/\.svg$/i, '') + '.svg';
-        const finalSvg = injectFilenameInSvg(currentSvgString, chosen);
-        const blob = new Blob([finalSvg], { type: 'image/svg+xml' });
-        const a    = document.createElement('a');
-        a.href     = URL.createObjectURL(blob);
-        a.download = chosen;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-        loadedFilenameRef.current = chosen;
-        setStatus(t.downloaded(chosen), 'ok');
+        const chosen = withExt(userInput.trim() || suggestedName);
+        download(await makeBlob(chosen), chosen);
+        done(chosen);
       }
+    } catch (e) {
+      setStatus(e.message, 'err');
     } finally {
       isDownloadingRef.current = false;
     }
   }, [currentSvgString, currentLatex, setStatus, t]);
+
+  // Devuelven true si se copió, para que el botón lo confirme
+  const copyWith = useCallback(async (copy, okMessage) => {
+    if (!currentSvgString) { setStatus(t.nothingToDownload, 'err'); return false; }
+    try {
+      await copy();
+      setStatus(okMessage, 'ok');
+      return true;
+    } catch (e) {
+      setStatus(e.message === 'unsupported' ? t.copyUnsupported : t.copyFailed(e.message), 'err');
+      return false;
+    }
+  }, [currentSvgString, setStatus, t]);
+
+  const handleCopySvg = useCallback(() => copyWith(
+    () => copyEquationSvg(currentSvgString), t.copiedSvg,
+  ), [copyWith, currentSvgString, t]);
+
+  const handleCopyPng = useCallback(() => copyWith(
+    () => copyEquationPng(currentSvgString, currentLatex), t.copiedPng,
+  ), [copyWith, currentSvgString, currentLatex, t]);
+
+  const handleCopyMathml = useCallback(() => copyWith(
+    () => copyEquationMathml(currentLatex, inputModeRef.current, displayRef.current), t.copiedMathml,
+  ), [copyWith, currentLatex, t]);
 
   handleDownloadRef.current = handleDownload;
 
@@ -259,7 +330,7 @@ export default function App() {
     function onKeyDown(e) {
       if ((e.ctrlKey || e.metaKey) && e.key === 's') {
         e.preventDefault();
-        handleDownloadRef.current?.();
+        handleDownloadRef.current?.('svg');
       }
     }
     window.addEventListener('keydown', onKeyDown);
@@ -269,11 +340,18 @@ export default function App() {
   const loadSvgContent = useCallback((content, name = 'archivo.svg') => {
     const result = parseSvgForLatex(content);
     if (result) {
-      const { formula, mode, fontSize: svgFontSize, fontFamily: svgFontFamily, fileName, name: eqName } = result;
+      const { formula, mode, fontSize: svgFontSize, fontFamily: svgFontFamily, fileName, name: eqName,
+              color: svgColor, display: svgDisplay } = result;
 
       loadedFilenameRef.current = fileName || null;
       equationNameRef.current   = eqName || '';
       setEquationName(eqName || '');
+
+      // Antes de la posible recarga por la fuente, para que viajen en mj-restore
+      colorRef.current   = svgColor ?? DEFAULT_COLOR;
+      displayRef.current = svgDisplay ?? true;
+      setColor(colorRef.current);
+      setDisplay(displayRef.current);
 
       // Apply defaults when metadata is absent
       const targetFontSize   = (svgFontSize   != null && svgFontSize > 0) ? svgFontSize   : 12;
@@ -410,7 +488,15 @@ export default function App() {
             mjReady={mjReady}
             svgHtml={previewSvgHtml}
             error={previewError}
-            onDownloadSvg={handleDownload}
+            onDownloadSvg={() => handleDownload('svg')}
+            onDownloadPng={() => handleDownload('png')}
+            color={color}
+            onColorChange={handleColorChange}
+            display={display}
+            onDisplayChange={handleDisplayChange}
+            onCopySvg={handleCopySvg}
+            onCopyPng={handleCopyPng}
+            onCopyMathml={handleCopyMathml}
             fontSize={fontSize}
             onFontSizeChange={handleFontSizeChange}
             font={font}

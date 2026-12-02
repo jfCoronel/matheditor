@@ -485,6 +485,19 @@ main {
 
 .font-select:focus { border-color: var(--border-2); }
 
+.color-input {
+  width: 30px;
+  height: 28px;
+  padding: 2px;
+  border: 0.5px solid var(--border-2);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  cursor: pointer;
+}
+.color-input::-webkit-color-swatch-wrapper { padding: 0; }
+.color-input::-webkit-color-swatch { border: none; border-radius: 4px; }
+.color-input::-moz-color-swatch { border: none; border-radius: 4px; }
+
 /* ── Status bar ───────────────────────────────────────────── */
 #status {
   font-size: 12px;
@@ -540,10 +553,10 @@ main {
   border-color: var(--border-2);
 }
 
-.drop-zone i {
+.drop-zone .ti {
   font-size: 20px;
   display: block;
-  margin-bottom: 4px;
+  margin: 0 auto 4px;
 }
 
 /* ── Footer ───────────────────────────────────────────────── */
@@ -752,6 +765,10 @@ footer a:hover { text-decoration: underline; }
   color: #fff;
   font-size: 13px;
 }
+
+/* Iconos de @tabler/icons-react (ver components/Icon.jsx): SVG de 1em que se
+   colocan como lo hacía la webfont */
+.ti { display: inline-block; vertical-align: -0.125em; flex-shrink: 0; }
 
 .install-prompt .ti { font-size: 16px; }
 

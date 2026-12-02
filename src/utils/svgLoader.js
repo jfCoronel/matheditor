@@ -9,7 +9,7 @@ function fromB64url(b64url) {
 function decodeLatexId(id) {
   // New format: lxs2-{base64url(JSON)} — carries formula, mode, fontSize, fontFamily, fileName, name
   if (id.startsWith('lxs2-')) {
-    const { f, m, s, ff, fn, n } = JSON.parse(new TextDecoder().decode(fromB64url(id.slice(5))));
+    const { f, m, s, ff, fn, n, c, d } = JSON.parse(new TextDecoder().decode(fromB64url(id.slice(5))));
     return {
       formula:    f,
       mode:       m  || 'tex',
@@ -17,6 +17,8 @@ function decodeLatexId(id) {
       fontFamily: ff || null,
       fileName:   fn || null,
       name:       n  || null,
+      color:      validColor(c),
+      display:    d === 0 ? false : null,
     };
   }
   // Legacy formats: lxs-tex-{b64}, lxs-asc-{b64}, lxs-{b64}
@@ -31,12 +33,17 @@ function decodeLatexId(id) {
     fontFamily: null,
     fileName:   null,
     name:       null,
+    color:      null,
+    display:    null,
   };
 }
 
-// Returns { formula, mode, fontSize, fontFamily, fileName, name } or null if no metadata found.
-// mode is 'tex' | 'asciimath', defaults to 'tex' for backwards compatibility.
-// fontSize, fontFamily, fileName, name are null when absent (older SVGs).
+const validColor = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : null);
+
+// Returns { formula, mode, fontSize, fontFamily, fileName, name, color, display } or null
+// if no metadata found. mode is 'tex' | 'asciimath', defaults to 'tex' for backwards
+// compatibility. The rest are null when absent (older SVGs, or default values):
+// color null means black and display null means display.
 export function parseSvgForLatex(svgText) {
   const parser = new DOMParser();
   const doc    = parser.parseFromString(svgText, 'image/svg+xml');
@@ -47,6 +54,8 @@ export function parseSvgForLatex(svgText) {
   let fontFamily = null;
   let fileName   = null;
   let name       = null;
+  let color      = null;
+  let display    = null;
 
   // Method 1: <latex-source mode="..."> inside <metadata> — current format
   const lsEl = doc.querySelector('latex-source');
@@ -66,6 +75,9 @@ export function parseSvgForLatex(svgText) {
 
     const n = lsEl.getAttribute('name');
     if (n) name = n;
+
+    color = validColor(lsEl.getAttribute('color'));
+    if (lsEl.getAttribute('display') === 'inline') display = false;
   }
 
   // Method 2: id attribute — survives Word's <metadata> stripping.
@@ -80,6 +92,8 @@ export function parseSvgForLatex(svgText) {
       fontFamily = fontFamily ?? d.fontFamily;
       fileName   = fileName   ?? d.fileName;
       name       = name       ?? d.name;
+      color      = color      ?? d.color;
+      display    = display    ?? d.display;
     } catch { /* malformed */ }
   }
 
@@ -87,5 +101,5 @@ export function parseSvgForLatex(svgText) {
   if (!formula && svgEl) formula = svgEl.getAttribute('data-latex');
 
   if (!formula) return null;
-  return { formula: unescapeXml(formula.trim()), mode, fontSize, fontFamily, fileName, name };
+  return { formula: unescapeXml(formula.trim()), mode, fontSize, fontFamily, fileName, name, color, display };
 }

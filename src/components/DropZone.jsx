@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
+import { Icon } from './Icon';
 
 export function DropZone({ onFiles }) {
   const { t } = useLanguage();
@@ -49,7 +50,7 @@ export function DropZone({ onFiles }) {
         onClick={handleClick}
         onKeyDown={handleKeyDown}
       >
-        <i className="ti ti-file-upload" aria-hidden="true" />
+        <Icon name="file-upload" />
         {t.dropZonePre} <strong>.svg</strong> {t.dropZoneMid} <strong>.odt · .odp · .docx · .pptx</strong> {t.dropZonePost}
       </div>
       <input

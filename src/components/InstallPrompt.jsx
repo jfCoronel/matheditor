@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
+import { Icon } from './Icon';
 
 export default function InstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
@@ -28,11 +29,11 @@ export default function InstallPrompt() {
 
   return (
     <div className="install-prompt">
-      <span className="ti ti-download" />
+      <Icon name="download" />
       <span>{t.installApp}</span>
       <button onClick={install} className="install-btn">{t.install}</button>
       <button onClick={() => setVisible(false)} className="install-dismiss" aria-label="Cerrar">
-        <span className="ti ti-x" />
+        <Icon name="x" />
       </button>
     </div>
   );

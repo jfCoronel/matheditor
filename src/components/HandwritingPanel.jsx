@@ -5,6 +5,7 @@ import {
   buscarModelosDisponibles, restaurarListaModelos, reconocerManuscrito,
   trazosAPngBase64, dibujarTrazo,
 } from '../utils/handwriting';
+import { Icon } from './Icon';
 
 const ALTO_CANVAS = 240;
 const GROSOR = 3;
@@ -336,7 +337,7 @@ export function HandwritingPanel({ inputMode, onAccept, onClose }) {
       <div className="hw-panel" role="dialog" aria-modal="true" aria-label={t.hwTitle}>
         <div className="hw-header">
           <span className="hw-title">
-            <i className="ti ti-writing" aria-hidden="true" /> {t.hwTitle} · {modoNombre}
+            <Icon name="writing" /> {t.hwTitle} · {modoNombre}
           </span>
           <button
             className={`hw-icon-btn${verConfig ? ' active' : ''}`}
@@ -344,10 +345,10 @@ export function HandwritingPanel({ inputMode, onAccept, onClose }) {
             aria-label={t.hwSettings}
             onClick={() => setVerConfig(v => !v)}
           >
-            <i className="ti ti-settings" aria-hidden="true" />
+            <Icon name="settings" />
           </button>
           <button className="hw-icon-btn" title={t.close} aria-label={t.close} onClick={cerrar}>
-            <i className="ti ti-x" aria-hidden="true" />
+            <Icon name="x" />
           </button>
         </div>
 
@@ -367,23 +368,23 @@ export function HandwritingPanel({ inputMode, onAccept, onClose }) {
         <div className="hw-bar">
           <div className="mode-toggle">
             <button className={`mode-btn${herramienta === 'lapiz' ? ' active' : ''}`} onClick={() => setHerramienta('lapiz')}>
-              <i className="ti ti-pencil" aria-hidden="true" /> {t.hwPen}
+              <Icon name="pencil" /> {t.hwPen}
             </button>
             <button className={`mode-btn${herramienta === 'borrador' ? ' active' : ''}`} onClick={() => setHerramienta('borrador')}>
-              <i className="ti ti-eraser" aria-hidden="true" /> {t.hwEraser}
+              <Icon name="eraser" /> {t.hwEraser}
             </button>
           </div>
           <button className="act-btn" disabled={nTrazos === 0} onClick={deshacer}>
-            <i className="ti ti-arrow-back-up" aria-hidden="true" /> {t.hwUndo}
+            <Icon name="arrow-back-up" /> {t.hwUndo}
           </button>
           <button className="act-btn" disabled={nTrazos === 0} onClick={borrarTodo}>
-            <i className="ti ti-trash" aria-hidden="true" /> {t.hwClear}
+            <Icon name="trash" /> {t.hwClear}
           </button>
           <span className="actions-spacer" />
           {reconociendo
             ? <button className="act-btn" onClick={() => abortController.current?.abort()}>{t.hwCancel}</button>
             : <button className="act-btn primary" disabled={!key || nTrazos === 0} onClick={reconocer}>
-                <i className="ti ti-sparkles" aria-hidden="true" /> {t.hwRecognize}
+                <Icon name="sparkles" /> {t.hwRecognize}
               </button>}
         </div>
 
@@ -424,7 +425,7 @@ export function HandwritingPanel({ inputMode, onAccept, onClose }) {
           <span className="actions-spacer" />
           <button className="act-btn" onClick={cerrar}>{t.hwCancel}</button>
           <button className="act-btn primary" disabled={!codigo.trim() || reconociendo} onClick={aceptar}>
-            <i className="ti ti-check" aria-hidden="true" /> {t.hwAccept}
+            <Icon name="check" /> {t.hwAccept}
           </button>
         </div>
       </div>

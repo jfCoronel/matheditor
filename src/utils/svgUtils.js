@@ -19,17 +19,22 @@ export function unescapeXml(str) {
 // Encodes all recoverable metadata into a URL-safe base64 id that survives
 // Word/PowerPoint SVG processing (they strip <metadata> but keep root attributes).
 // Format: lxs2-{base64url(JSON)}
-// JSON keys: f=formula, m=mode, s=fontSize, ff=fontFamily, fn=fileName
+// JSON keys: f=formula, m=mode, s=fontSize, ff=fontFamily, n=name, fn=fileName,
+//            c=color (only when not black), d=0 (only when inline; display is the default)
 function toB64url(str) {
   const bytes = new TextEncoder().encode(str);
   const b64   = btoa(Array.from(bytes, b => String.fromCharCode(b)).join(''));
   return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-function encodeMetadataId(formula, mode, fontSize, fontFamily, name) {
+export const DEFAULT_COLOR = '#000000';
+
+function encodeMetadataId(formula, mode, fontSize, fontFamily, name, color, display) {
   const meta = { f: formula, m: mode, s: fontSize };
   if (fontFamily) meta.ff = fontFamily;
   if (name)       meta.n  = name;
+  if (color !== DEFAULT_COLOR) meta.c = color;
+  if (!display)   meta.d  = 0;
   return 'lxs2-' + toB64url(JSON.stringify(meta));
 }
 
@@ -53,7 +58,10 @@ function applyPtDimensions(svgEl, fontSize) {
   svgEl.setAttribute('height', `${(vbH / 1000 * fontSize).toFixed(3)}pt`);
 }
 
-export function buildExportSvg(svgEl, formula, fontSize = 12, mode = 'tex', fontFamily = '', name = '') {
+// `color` is a #rrggbb hex; `display` false means the equation was typeset inline
+// (text style), which has to be remembered so reopening it gives the same image.
+export function buildExportSvg(svgEl, formula, fontSize = 12, mode = 'tex', fontFamily = '', name = '',
+                               { color = DEFAULT_COLOR, display = true } = {}) {
   const ns    = 'http://www.w3.org/2000/svg';
   const clone = svgEl.cloneNode(true);
 
@@ -62,21 +70,24 @@ export function buildExportSvg(svgEl, formula, fontSize = 12, mode = 'tex', font
   clone.setAttribute('xmlns',       ns);
   clone.setAttribute('xmlns:xlink', 'http://www.w3.org/1999/xlink');
   // lxs2- id encodes all metadata in JSON/base64url — survives Word's <metadata> stripping
-  clone.setAttribute('id', encodeMetadataId(formula, mode, fontSize, fontFamily, name));
+  clone.setAttribute('id', encodeMetadataId(formula, mode, fontSize, fontFamily, name, color, display));
 
   // <metadata> for LibreOffice, Inkscape and other SVG-aware tools
   const fontFamilyAttr = fontFamily ? ` font-family="${escapeXml(fontFamily)}"` : '';
   const nameAttr       = name       ? ` name="${escapeXml(name)}"`               : '';
+  const colorAttr      = color !== DEFAULT_COLOR ? ` color="${escapeXml(color)}"`   : '';
+  const displayAttr    = display    ? ''                                           : ' display="inline"';
   const meta = document.createElementNS(ns, 'metadata');
   meta.innerHTML =
-    `<latex-source xmlns="https://schemas.latexeditor.app/1.0" mode="${mode}" font-size="${fontSize}"${fontFamilyAttr}${nameAttr}>` +
+    `<latex-source xmlns="https://schemas.latexeditor.app/1.0" mode="${mode}" font-size="${fontSize}"${fontFamilyAttr}${nameAttr}${colorAttr}${displayAttr}>` +
     escapeXml(formula) +
     '</latex-source>';
   clone.insertBefore(meta, clone.firstChild);
 
   // Word/PowerPoint don't inherit a CSS color context, so currentColor resolves
-  // to white/undefined. Replace it with an explicit black before exporting.
-  return new XMLSerializer().serializeToString(clone).replace(/currentColor/g, 'black');
+  // to white/undefined. Replace it with an explicit colour before exporting.
+  const fill = color === DEFAULT_COLOR ? 'black' : color;
+  return new XMLSerializer().serializeToString(clone).replace(/currentColor/g, fill);
 }
 
 // Injects the final filename into both <latex-source> and the lxs2- id.
@@ -135,7 +146,6 @@ export async function svgToPngBlob(svgString, scale = 3) {
   }
 }
 
-// Injects a PNG tEXt chunk with the LaTeX source after the IHDR chunk.
 function crc32(bytes) {
   let c = 0xFFFFFFFF;
   for (const b of bytes) {
@@ -145,18 +155,10 @@ function crc32(bytes) {
   return (c ^ 0xFFFFFFFF) >>> 0;
 }
 
-export async function addPngLatexMetadata(pngBlob, latex) {
-  const enc  = new TextEncoder();
-  const key  = enc.encode('LaTeX');
-  const val  = enc.encode(latex);
-
-  const data = new Uint8Array(key.length + 1 + val.length);
-  data.set(key);
-  data[key.length] = 0;
-  data.set(val, key.length + 1);
-
-  const type    = enc.encode('tEXt');
-  const crcSrc  = new Uint8Array(4 + data.length);
+// Inserts a chunk right after IHDR, where both tEXt and pHYs are allowed.
+async function insertPngChunk(pngBlob, typeName, data) {
+  const type   = new TextEncoder().encode(typeName);
+  const crcSrc = new Uint8Array(4 + data.length);
   crcSrc.set(type);
   crcSrc.set(data, 4);
 
@@ -175,4 +177,88 @@ export async function addPngLatexMetadata(pngBlob, latex) {
   out.set(orig.slice(33), 33 + chunk.length);
 
   return new Blob([out], { type: 'image/png' });
+}
+
+// Injects a PNG tEXt chunk with the LaTeX source.
+export async function addPngLatexMetadata(pngBlob, latex) {
+  const enc  = new TextEncoder();
+  const key  = enc.encode('LaTeX');
+  const val  = enc.encode(latex);
+
+  const data = new Uint8Array(key.length + 1 + val.length);
+  data.set(key);
+  data[key.length] = 0;
+  data.set(val, key.length + 1);
+  return insertPngChunk(pngBlob, 'tEXt', data);
+}
+
+// Declares the resolution in a pHYs chunk. svgToPngBlob renders at `scale` times
+// the CSS size (96 dpi), so without this a pasted image lands in Word, Pages or
+// Keynote at `scale` times its real size.
+export async function addPngDpi(pngBlob, dpi) {
+  const ppm  = Math.round(dpi / 0.0254);         // pHYs counts pixels per metre
+  const data = new Uint8Array(9);
+  const dv   = new DataView(data.buffer);
+  dv.setUint32(0, ppm, false);
+  dv.setUint32(4, ppm, false);
+  data[8] = 1;                                    // unit: metre
+  return insertPngChunk(pngBlob, 'pHYs', data);
+}
+
+// PNG of an exported SVG: rendered at `scale` times its size, with the resolution
+// declared so it lands at its real size in points, and the source code inside.
+export async function equationPng(svgString, source, scale = 3) {
+  const png = await addPngDpi(await svgToPngBlob(svgString, scale), 96 * scale);
+  return addPngLatexMetadata(png, source);
+}
+
+// SVG for pasting through HTML, which is what Pages and LibreOffice read:
+//   - Each <use> is replaced by a copy of the glyph it points at, with its fill
+//     explicit. MathJax draws every glyph once in <defs> and reuses it, and the
+//     colour arrives by inheritance through the <use>; not every importer follows
+//     that.
+//   - width/height go without units, holding the size in points: Pages reads the
+//     bare number as points but turns '99pt' into 132 px and then reads THAT as
+//     points, pasting it a third too big.
+export function svgForPasting(svgString) {
+  const SVG = 'http://www.w3.org/2000/svg';
+  const XL  = 'http://www.w3.org/1999/xlink';
+  const doc  = new DOMParser().parseFromString(svgString, 'image/svg+xml');
+  const root = doc.documentElement;
+
+  const glyphs = new Map(Array.from(doc.getElementsByTagNameNS(SVG, 'path'))
+    .filter(p => p.id && p.parentNode?.localName === 'defs')
+    .map(p => [p.id, p.getAttribute('d')]));
+
+  for (const use of Array.from(doc.getElementsByTagNameNS(SVG, 'use'))) {
+    const ref  = (use.getAttributeNS(XL, 'href') || use.getAttribute('href') || '').replace(/^#/, '');
+    const path = doc.createElementNS(SVG, 'path');
+    path.setAttribute('d', glyphs.get(ref) ?? '');
+
+    let fill = null;
+    for (let el = use.parentNode; el && el.nodeType === 1 && !fill; el = el.parentNode) {
+      fill = el.getAttribute('fill');
+    }
+    path.setAttribute('fill', fill || 'black');
+
+    const x = use.getAttribute('x'), y = use.getAttribute('y');
+    const transform = [
+      (x || y) ? `translate(${x || 0},${y || 0})` : '',
+      use.getAttribute('transform') || '',
+    ].join(' ').trim();
+    if (transform) path.setAttribute('transform', transform);
+
+    use.parentNode.replaceChild(path, use);
+  }
+  for (const defs of Array.from(doc.getElementsByTagNameNS(SVG, 'defs'))) {
+    if (!defs.getElementsByTagName('*').length || Array.from(defs.children).every(c => glyphs.has(c.id))) {
+      defs.parentNode.removeChild(defs);
+    }
+  }
+
+  for (const dim of ['width', 'height']) {
+    const pt = /^([\d.]+)pt$/.exec(root.getAttribute(dim) || '');
+    if (pt) root.setAttribute(dim, pt[1]);
+  }
+  return new XMLSerializer().serializeToString(doc);
 }

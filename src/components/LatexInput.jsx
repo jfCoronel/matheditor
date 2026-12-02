@@ -13,6 +13,7 @@ import { makeLatexCompletionSource } from '../data/latexCompletions';
 import { makeAsciimathCompletionSource } from '../data/asciimathCompletions';
 import { asciimathLanguage } from '../data/asciimathMode';
 import { HandwritingPanel } from './HandwritingPanel';
+import { Icon } from './Icon';
 
 const bracketStyle = { tag: t.bracket, color: '#CB4B16', fontWeight: '600' };
 
@@ -121,7 +122,7 @@ export function LatexInput({ value, onChange, onRender, inputMode, onModeChange,
           aria-label={t.hwOpen}
           onClick={() => setHandwriting(true)}
         >
-          <i className="ti ti-writing" aria-hidden="true" />
+          <Icon name="writing" />
           <span>{t.hwOpenShort}</span>
         </button>
         <button
@@ -131,7 +132,7 @@ export function LatexInput({ value, onChange, onRender, inputMode, onModeChange,
           disabled={!value.trim()}
           onClick={copyCode}
         >
-          <i className={`ti ${copied ? 'ti-check' : 'ti-copy'}`} aria-hidden="true" />
+          <Icon name={copied ? 'check' : 'copy'} />
         </button>
         <button
           className="clear-btn"

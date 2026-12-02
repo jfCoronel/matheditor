@@ -1,21 +1,25 @@
 import { useLanguage } from '../i18n/LanguageContext';
 import { ActionButtons } from './ActionButtons';
+import { Icon } from './Icon';
 
-export function Preview({ mjReady, svgHtml, error, onDownloadSvg, fontSize, onFontSizeChange, font, onFontChange }) {
+export function Preview({
+  mjReady, svgHtml, error, onDownloadSvg, onDownloadPng, onCopySvg, onCopyPng, onCopyMathml,
+  fontSize, onFontSizeChange, font, onFontChange, color, onColorChange, display, onDisplayChange,
+}) {
   const { t } = useLanguage();
   let content;
 
   if (!mjReady) {
     content = (
       <div className="mj-loading">
-        <i className="ti ti-loader" aria-hidden="true" />
+        <Icon name="loader" />
         {t.loadingMathJax}
       </div>
     );
   } else if (error) {
     content = (
       <span className="preview-error">
-        <i className="ti ti-alert-triangle" aria-hidden="true" />
+        <Icon name="alert-triangle" />
         <br />
         {error}
       </span>
@@ -32,6 +36,15 @@ export function Preview({ mjReady, svgHtml, error, onDownloadSvg, fontSize, onFo
         <div className="panel-label">{t.panelPreview}</div>
         <ActionButtons
           onDownloadSvg={onDownloadSvg}
+          onDownloadPng={onDownloadPng}
+          color={color}
+          onColorChange={onColorChange}
+          display={display}
+          onDisplayChange={onDisplayChange}
+          onCopySvg={onCopySvg}
+          onCopyPng={onCopyPng}
+          onCopyMathml={onCopyMathml}
+          canExport={!!svgHtml && !error}
           fontSize={fontSize}
           onFontSizeChange={onFontSizeChange}
           font={font}
