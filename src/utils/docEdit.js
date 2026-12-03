@@ -74,7 +74,8 @@ async function listDocx(zip) {
   return items;
 }
 
-const odtFrames = doc =>
+// Los marcos con imagen, en orden: la posición de una ecuación es su índice aquí
+export const odtFrames = doc =>
   findAll(doc.documentElement, ODF.draw, 'frame').filter(f => findAll(f, ODF.draw, 'image')[0]);
 
 async function listOdt(zip) {
@@ -284,4 +285,56 @@ async function updateOdt(zip, index, eq) {
     zip.file(ODT.manifest, serialize(mDoc));
   }
   zip.file(ODT.content, serialize(doc));
+}
+
+// ------------------------------------------------------------------ viewer
+
+/**
+ * A copy of the .docx for the document viewer in which every picture points at
+ * its image through a relationship of its own, 'mdxv<position>'. The viewer
+ * (docx-preview) keeps the relationship id of each image it draws, so the drawn
+ * image says exactly which equation it is, even when the viewer skips a drawing it
+ * cannot show or when equal equations share one image file. Not meant to be saved.
+ */
+export async function tagDocxForViewer(data) {
+  const zip     = await JSZip.loadAsync(data);
+  const doc     = parseXml(await requireEntry(zip, DOCX.doc).async('string'));
+  const relsDoc = parseXml(await requireEntry(zip, DOCX.rels).async('string'));
+  const rels    = relationships(relsDoc);
+
+  findAll(doc.documentElement, NS.w, 'drawing').forEach((drawing, i) => {
+    const blip   = findAll(drawing, NS.a, 'blip')[0];
+    const target = blip && rels.get(blip.getAttributeNS(NS.r, 'embed'));
+    if (!target) return;
+    addRelationship(relsDoc, `mdxv${i}`, IMAGE_REL, target);
+    blip.setAttributeNS(NS.r, 'r:embed', `mdxv${i}`);
+  });
+
+  dropDoubleBreaks(doc);
+  zip.file(DOCX.doc,  serialize(doc));
+  zip.file(DOCX.rels, serialize(relsDoc));
+  return zip.generateAsync({ type: 'uint8array', compression: 'STORE' });
+}
+
+// Word marca al guardar dónde empezaba cada página (w:lastRenderedPageBreak), y el
+// visor corta por esas marcas. Tras un salto manual, la página nueva también lleva
+// su marca, y se cortaría dos veces (una página en blanco): se quitan las marcas
+// sin nada escrito desde el salto anterior.
+function dropDoubleBreaks(doc) {
+  let content = false;
+  for (const el of Array.from(doc.getElementsByTagNameNS(NS.w, '*'))) {
+    switch (el.localName) {
+      case 't':       if (el.textContent.trim()) content = true; break;
+      case 'drawing': content = true; break;
+      case 'br':      if (el.getAttributeNS(NS.w, 'type') === 'page') content = false; break;
+      case 'pageBreakBefore':
+        if (el.getAttributeNS(NS.w, 'val') !== '0' && el.getAttributeNS(NS.w, 'val') !== 'false') content = false;
+        break;
+      case 'sectPr':  content = false; break;
+      case 'lastRenderedPageBreak':
+        if (!content) el.parentNode.removeChild(el);
+        content = false;
+        break;
+    }
+  }
 }

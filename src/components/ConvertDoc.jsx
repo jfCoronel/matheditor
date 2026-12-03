@@ -95,18 +95,21 @@ export function ConvertDoc({ mjReady, font, onStatus, onEditDoc, editBusy }) {
     <section className="doc-convert-section">
       <div className="panel-label">{t.convertSectionTitle}</div>
       <div className="doc-convert">
-        <button className="act-btn primary" onClick={() => start('svg')} disabled={disabled('svg')}>
-          <Icon name={busy ? 'loader-2' : 'file-type-docx'} />
-          {busy ? t.convertingShort : t.convertToSvgButton}
-        </button>
-        <button className="act-btn" onClick={() => start('code')} disabled={disabled('code')}>
-          <Icon name="file-code" />
-          {t.convertToCodeButton}
-        </button>
-        <button className="act-btn" onClick={onEditDoc} disabled={busy || editBusy} title={t.docEditButtonTitle}>
+        <button className="act-btn primary" onClick={onEditDoc} disabled={busy || editBusy} title={t.docEditButtonTitle}>
           <Icon name="pencil" />
           {t.docEditButton}
         </button>
+        <div className="btn-group" role="group" aria-label={t.convertGroupLabel}>
+          <span className="btn-group-label">{t.convertGroupLabel}</span>
+          <button className="act-btn" onClick={() => start('svg')} disabled={disabled('svg')}>
+            <Icon name={busy ? 'loader-2' : 'file-type-docx'} />
+            {busy ? t.convertingShort : t.convertToSvgButton}
+          </button>
+          <button className="act-btn" onClick={() => start('code')} disabled={disabled('code')}>
+            <Icon name="file-code" />
+            {t.convertToCodeButton}
+          </button>
+        </div>
         {pending && (
           <button className="act-btn" onClick={() => deliver(pending)} disabled={busy}>
             <Icon name="device-floppy" />

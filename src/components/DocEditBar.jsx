@@ -4,9 +4,12 @@ import { Icon } from './Icon';
 // Barra de la edición de ecuaciones dentro de un documento: qué documento y qué
 // ecuación se están editando, y las acciones sobre él.
 // saveState: 'saving' | 'saved' | 'error' | null (la ecuación aún no se ha tocado)
+// Formatos en los que la ecuación se elige en el documento y no en una lista
+export const VIEWER_KINDS = new Set(['docx', 'odt']);
+
 const SAVE_ICON = { saving: 'loader-2', saved: 'check', error: 'alert-triangle' };
 
-export function DocEditBar({ doc, onClose, onUndo, saveState }) {
+export function DocEditBar({ doc, onClose, onUndo, saveState, onChoose }) {
   const { t } = useLanguage();
   const { session, resume, busy } = doc;
 
@@ -47,9 +50,15 @@ export function DocEditBar({ doc, onClose, onUndo, saveState }) {
           <Icon name={SAVE_ICON[saveState]} />{t.docSaveState[saveState]}
         </span>
       )}
-      <button className="act-btn" onClick={doc.choose} disabled={busy}>
-        <Icon name="list-search" />{t.docChooseOther}
-      </button>
+      {VIEWER_KINDS.has(session.kind) ? (
+        <button className="act-btn" onClick={onChoose} disabled={busy} title={t.docShowDocTitle}>
+          <Icon name="file-search" />{t.docShowDoc}
+        </button>
+      ) : (
+        <button className="act-btn" onClick={onChoose} disabled={busy} title={t.docShowListTitle}>
+          <Icon name="list-search" />{t.docChooseOther}
+        </button>
+      )}
       {session.history.length > 0 && (
         <button className="act-btn" onClick={onUndo} disabled={busy} title={t.docUndoTitle}>
           <Icon name="arrow-back-up" />{t.docUndo(session.history.length)}

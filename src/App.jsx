@@ -7,7 +7,8 @@ import { Preview } from './components/Preview';
 import { DropZone } from './components/DropZone';
 import { ConvertDoc } from './components/ConvertDoc';
 import { SvgPicker } from './components/SvgPicker';
-import { DocEditBar } from './components/DocEditBar';
+import { DocEditBar, VIEWER_KINDS } from './components/DocEditBar';
+import { DocViewer } from './components/DocViewer';
 import { EXAMPLES } from './data/examples';
 import { buildExportSvg, applyPtDimensions, injectFilenameInSvg, equationPng, DEFAULT_COLOR } from './utils/svgUtils';
 import { extractSvgsFromDoc, readImageFile, isSvgFile, isPngFile, DOC_EXTENSIONS } from './utils/docUtils';
@@ -26,6 +27,7 @@ export default function App() {
   const [previewError,     setPreviewError]    = useState('');
   const [status,           setStatusState]     = useState({ message: '', type: '' });
   const [svgPicker,        setSvgPicker]       = useState([]);
+  const [docViewer,        setDocViewer]       = useState(true);   // false si el documento no se pudo pintar: se elige en la lista
   const [fontSize,         setFontSize]        = useState(12);
   const [inputMode,        setInputMode]       = useState('tex');
   const [equationName,     setEquationName]    = useState('');
@@ -408,6 +410,11 @@ export default function App() {
     if (await saveDocChanges()) doc.close();
   };
 
+  // Sin documento abierto no queda nada que elegir en él (el visor o la lista)
+  useEffect(() => {
+    if (!doc.session) setSvgPicker(items => (items[0]?.docEdit ? [] : items));
+  }, [doc.session]);
+
   // Guardado automático: tras cada composición correcta que difiere del documento,
   // se guarda a los 1,2 s si no ha habido otra entretanto (unos 2 s tras la última
   // tecla, contando la espera de la vista previa). Varios guardados de la misma
@@ -435,6 +442,10 @@ export default function App() {
     const item = s?.equations.find(e => e.index === s.index);
     if (item) loadPickerItem(item, t.docUndoneStep(s.name, s.history.length));
   };
+
+  // En .docx y .odt la ecuación se elige en el documento; la lista queda para el resto
+  // y por si el visor falla
+  const showViewer = docViewer && svgPicker.length > 0 && svgPicker[0].docEdit && VIEWER_KINDS.has(doc.session?.kind);
 
   // Estado del guardado para la barra
   const docSaveState = (() => {
@@ -618,9 +629,22 @@ export default function App() {
           {status.message}
         </div>
 
-        <DocEditBar doc={doc} onClose={closeDoc} onUndo={undoDoc} saveState={docSaveState} />
+        <DocEditBar doc={doc} onClose={closeDoc} onUndo={undoDoc} saveState={docSaveState}
+                    onChoose={() => { setDocViewer(true); doc.choose(); }} />
 
-        {svgPicker.length > 0 && (
+        {showViewer && (
+          <DocViewer
+            name={doc.session.name}
+            kind={doc.session.kind}
+            bytes={doc.session.bytes}
+            items={svgPicker}
+            onSelect={selectDocItem}
+            onClose={() => setSvgPicker([])}
+            onShowList={() => setDocViewer(false)}
+          />
+        )}
+
+        {svgPicker.length > 0 && !showViewer && (
           <SvgPicker
             items={svgPicker}
             onSelect={(item) => {

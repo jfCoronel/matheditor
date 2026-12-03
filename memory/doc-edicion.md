@@ -45,6 +45,31 @@ Límite conocido: Word para Mac no se entera de cambios en el disco. Si el docum
 está abierto en Word y se guarda allí después, borra lo hecho en la app. Hay que
 cerrarlo en Word antes de editar (el aviso está en el tooltip).
 
+## Visor del documento (empezado en diciembre de 2026, tras la 0.9.0)
+
+Decisión del usuario: en .docx y .odt la ecuación se elige pulsándola en el
+documento, y el visor **sustituye** a la lista. La lista se queda para los formatos
+sin visor (.pptx, etc.) y como respaldo si el documento no se puede pintar.
+
+- .docx: `docx-preview` (versión fijada 0.4.1, cargada bajo demanda en su propio
+  chunk). `tagDocxForViewer` (docEdit.js) da a cada `w:drawing` una relación propia
+  `mdxv<posición>`; docx-preview conserva ese id en `src`, y `docViewer.js` marca la
+  imagen con la clase `mdx-eq-<posición>`. Así cuadra con la posición de docEdit
+  aunque dos ecuaciones compartan imagen o el visor se salte un dibujo. Solo se pinta
+  el cuerpo (sin cabeceras, notas ni comentarios).
+- .odt: lo pintamos nosotros (`odtViewer.js`): párrafos, títulos, listas, tablas,
+  estilos de texto comunes e imágenes, sin objetos flotantes en su sitio. La posición de cada imagen sale de `odtFrames`
+  (docEdit.js), la misma lista que usa la edición.
+- Páginas (el usuario recuerda en qué página estaba la ecuación, así que deben
+  coincidir con las de Word o Writer):
+  - .docx: las marcas que Word deja al guardar (`w:lastRenderedPageBreak`), sin
+    contar la que sigue a un salto manual (daría una página en blanco).
+  - .odt: las marcas de Writer (`text:soft-page-break`) y los saltos manuales de
+    los estilos. Sin marcas de Writer se corta por la altura de la página, medida
+    en pantalla; con interlineado 1,15 sale casi igual que en LibreOffice.
+  - Bajo cada página va su número.
+- Formatos con visor: `VIEWER_KINDS` en DocEditBar.jsx.
 
 **How to apply:** código en `src/utils/docEdit.js` (puro, con tests en
-`docEdit.test.js`) y `src/hooks/useDocSession.js` (permisos, escritura, IndexedDB).
+`docEdit.test.js`) y `src/hooks/useDocSession.js` (permisos, escritura, IndexedDB); visor en
+`src/components/DocViewer.jsx` y `src/utils/docViewer.js`.

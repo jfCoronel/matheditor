@@ -621,6 +621,28 @@ main {
   cursor: default;
 }
 
+/* Botones unidos: los dos sentidos del conversor */
+.btn-group { display: inline-flex; align-items: stretch; }
+.btn-group-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+  font-size: 12px;
+  color: var(--text-3);
+  border: 0.5px solid var(--border-2);
+  border-right: none;
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
+  background: var(--bg-2);
+}
+.btn-group .act-btn { border-radius: 0; }
+.btn-group .act-btn + .act-btn { margin-left: -0.5px; }
+.btn-group .act-btn:last-child { border-radius: 0 var(--radius-md) var(--radius-md) 0; }
+.btn-group .act-btn:active { transform: none; }
+@media (max-width: 480px) {
+  .btn-group-label { display: none; }
+  .btn-group .act-btn:first-of-type { border-radius: var(--radius-md) 0 0 var(--radius-md); }
+}
+
 .doc-convert-hint {
   font-size: 12px;
   color: var(--text-3);
@@ -1137,3 +1159,74 @@ html.dark .hw-msg.warn { color: #f0c76a; background: #3a2d0c; border-color: #6b5
 }
 .svg-picker-badge.editing  { background: var(--info-bg); color: var(--info-text); }
 .svg-picker-badge.modified { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+
+/* ── Visor del documento (.docx) ──────────────────────────── */
+.doc-viewer {
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-2);
+  margin-bottom: 10px;
+  overflow: hidden;
+}
+.doc-viewer-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc-viewer .svg-picker-close { margin-left: 0; }
+.doc-viewer-msg {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 24px 14px; font-size: 12px; color: var(--text-3);
+}
+.doc-viewer-msg .ti { animation: spin 1s linear infinite; }
+.doc-viewer-msg.err { color: var(--err); }
+.doc-viewer-body {
+  max-height: 70vh;
+  overflow: auto;
+  background: var(--bg-3);
+}
+/* docx-preview pone su propio fondo gris y sombra a las páginas */
+.doc-viewer-body .docx-wrapper { background: transparent; padding: 20px 12px; }
+.doc-viewer-body .docx-wrapper > section.docx { margin-bottom: 34px; box-shadow: 0 1px 6px rgba(0,0,0,.18); }
+/* Número de página bajo cada una (lo añade DocViewer) */
+.doc-viewer-body .doc-page-label {
+  text-align: center;
+  font: 11px var(--font-sans);
+  color: var(--text-3);
+  margin: -26px 0 14px;
+}
+.doc-viewer-body .odt-wrapper .doc-page-label { margin: -26px 0 0; }
+.doc-viewer-body img.mdx-editable {
+  cursor: pointer;
+  border-radius: 2px;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color .12s, background-color .12s;
+}
+.doc-viewer-body img.mdx-editable:hover,
+.doc-viewer-body img.mdx-editable:focus-visible {
+  outline-color: var(--info-text);
+  background-color: color-mix(in srgb, var(--info-text) 12%, transparent);
+}
+.doc-viewer-body img.mdx-modified { outline-color: color-mix(in srgb, var(--ok) 55%, transparent); }
+.doc-viewer-body img.mdx-editing  { outline: 2px dashed var(--info-text); }
+/* .odt: lo pintamos nosotros (odtViewer.js), una sola página larga */
+.doc-viewer-body .odt-wrapper { padding: 20px 12px; display: flex; flex-direction: column; align-items: center; gap: 34px; }
+.doc-viewer-body .odt-page {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 400px;
+  flex-shrink: 0;
+  background: white;
+  color: black;
+  font-family: 'Liberation Serif', 'Times New Roman', serif;
+  font-size: 12pt;
+  line-height: 1.15;            /* el interlineado «sencillo» de Writer */
+  box-shadow: 0 1px 6px rgba(0,0,0,.18);
+}
+.odt-page p, .odt-page h1, .odt-page h2, .odt-page h3,
+.odt-page h4, .odt-page h5, .odt-page h6 { margin: 0; font-size: inherit; font-weight: inherit; }
+.odt-page ul { margin: 0; padding-left: 1.5em; }
+.odt-page .odt-tab { display: inline-block; width: 2em; }
+.odt-page .odt-link { color: #1155cc; text-decoration: underline; }
+.odt-page .odt-table { border-collapse: collapse; margin: 4px 0; }
+.odt-page .odt-table td { border: 0.5px solid #999; padding: 2px 5px; vertical-align: top; }
+@media (max-width: 600px) {
+  .doc-viewer-body section.docx, .doc-viewer-body .odt-page { zoom: .55; }
+}

@@ -34,6 +34,21 @@ ecuación editable, pero no traerla de vuelta.
 
 ## Visor del documento para elegir la ecuación
 
+**Hecho** para .docx y .odt en la 0.10.0 ([[doc-edicion]]). Queda repintar solo
+la ecuación cambiada en lugar de todo el documento.
+
+### Navegador de ecuaciones para documentos largos
+
+Pedido por el usuario (diciembre de 2026): junto al visor, un panel pequeño que
+liste las ecuaciones del documento; al pulsar una, el visor salta hasta ella (y la
+resalta). Se parecería al navegador de Word o Writer.
+- Los datos ya están: los items de la lista llevan `index`, y en el visor cada
+  imagen tiene la clase `mdx-eq-<index>`, así que saltar es un `scrollIntoView`.
+- Útil mostrar en cada entrada su página (la del visor) y su nombre o código.
+- Mostrarlo solo en documentos largos, con muchas ecuaciones o varias páginas.
+- ¿Pulsar en el navegador solo lleva a la ecuación, o también la elige para
+  editar? Lo primero parece mejor: elegir sigue siendo pulsar en el documento.
+
 Hoy la ecuación a editar se elige en una lista con buscador ([[doc-edicion]]). La
 idea es enseñar el documento tal como es y elegir la ecuación pulsándola en él,
 viéndola en su contexto.
