@@ -9,8 +9,7 @@ import { ConvertDoc } from './components/ConvertDoc';
 import { SvgPicker } from './components/SvgPicker';
 import { EXAMPLES } from './data/examples';
 import { buildExportSvg, applyPtDimensions, injectFilenameInSvg, equationPng, DEFAULT_COLOR } from './utils/svgUtils';
-import { parseSvgForLatex } from './utils/svgLoader';
-import { extractSvgsFromDoc, DOC_EXTENSIONS } from './utils/docUtils';
+import { extractSvgsFromDoc, readImageFile, isSvgFile, isPngFile, DOC_EXTENSIONS } from './utils/docUtils';
 import { copyEquationSvg, copyEquationPng, copyEquationMathml } from './utils/clipboard';
 import { useMathJax } from './hooks/useMathJax';
 import { useLanguage } from './i18n/LanguageContext';
@@ -66,7 +65,8 @@ export default function App() {
     setStatusState({ message, type });
   }, []);
 
-  const renderLatex = useCallback(async (latex, pt = fontSizeRef.current) => {
+  // okMessage sustituye a «Renderizado» si sale bien (p. ej. «Fórmula recuperada»)
+  const renderLatex = useCallback(async (latex, pt = fontSizeRef.current, okMessage = null) => {
     const trimmed = latex.trim();
     const myId = ++renderIdRef.current;
 
@@ -116,7 +116,7 @@ export default function App() {
       setPreviewSvgHtml(preview.outerHTML);
       setPreviewError('');
 
-      setStatus(t.rendered(trimmed.length), 'ok');
+      setStatus(okMessage ?? t.rendered(trimmed.length), 'ok');
     } catch (e) {
       if (renderIdRef.current !== myId) return;
       setPreviewSvgHtml('');
@@ -130,11 +130,12 @@ export default function App() {
     if (mjReady && !initialised.current) {
       initialised.current = true;
       let src = EXAMPLES[0].src;
+      let okMessage = null;
       const saved = localStorage.getItem('mj-restore');
       if (saved) {
         try {
           const { formula, mode, fontSize: savedFontSize, name: savedName,
-                  color: savedColor, display: savedDisplay } = JSON.parse(saved);
+                  color: savedColor, display: savedDisplay, status: savedStatus } = JSON.parse(saved);
           localStorage.removeItem('mj-restore');
           if (mode && mode !== 'tex') {
             inputModeRef.current = mode;
@@ -157,15 +158,17 @@ export default function App() {
             setDisplay(false);
           }
           src = formula;
+          if (typeof savedStatus === 'string') okMessage = savedStatus;
         } catch { /* ignore */ }
       }
       latexInputRef.current = src;
       setLatexInput(src);
-      renderLatex(src);
+      renderLatex(src, undefined, okMessage);
     }
   }, [mjReady, renderLatex]);
 
-  const handleFontChange = useCallback((newFont) => {
+  // okMessage: mensaje que mostrar cuando la página vuelva a cargar con la nueva fuente
+  const handleFontChange = useCallback((newFont, okMessage = null) => {
     if (latexInputRef.current.trim()) {
       localStorage.setItem('mj-restore', JSON.stringify({
         formula: latexInputRef.current,
@@ -174,6 +177,7 @@ export default function App() {
         name: equationNameRef.current,
         color: colorRef.current,
         display: displayRef.current,
+        ...(okMessage && { status: okMessage }),
       }));
     }
     localStorage.setItem('mj-font', newFont);
@@ -337,8 +341,9 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const loadSvgContent = useCallback((content, name = 'archivo.svg') => {
-    const result = parseSvgForLatex(content);
+  // Loads an equation read from an SVG or a PNG (result of parseSvgForLatex or
+  // parsePngForLatex; null when the file had no metadata).
+  const loadEquation = useCallback((result, name) => {
     if (result) {
       const { formula, mode, fontSize: svgFontSize, fontFamily: svgFontFamily, fileName, name: eqName,
               color: svgColor, display: svgDisplay } = result;
@@ -357,6 +362,8 @@ export default function App() {
       const targetFontSize   = (svgFontSize   != null && svgFontSize > 0) ? svgFontSize   : 12;
       const targetFontFamily = svgFontFamily ?? '';
 
+      const recovered = t.formulaRecovered(formula.substring(0, 60) + (formula.length > 60 ? '…' : ''));
+
       // If the target font differs from the loaded one, trigger a page reload.
       // Set refs first so handleFontChange saves the correct restore payload.
       if (targetFontFamily !== fontRef.current) {
@@ -364,36 +371,41 @@ export default function App() {
         inputModeRef.current  = mode;
         fontSizeRef.current   = targetFontSize;
         setFontSize(targetFontSize);
-        handleFontChange(targetFontFamily);
+        handleFontChange(targetFontFamily, recovered);
         return;
       }
 
-      if (targetFontSize !== fontSizeRef.current) {
-        handleFontSizeChange(targetFontSize);
-      }
-
+      // El mensaje de «recuperada» lo pone renderLatex al terminar: puesto aquí,
+      // el «Renderizado» de después lo tapaba al momento.
+      fontSizeRef.current = targetFontSize;
+      setFontSize(targetFontSize);
       inputModeRef.current = mode;
       setInputMode(mode);
       latexInputRef.current = formula;
       setLatexInput(formula);
-      renderLatex(formula);
-      setStatus(t.formulaRecovered(formula.substring(0, 60) + (formula.length > 60 ? '…' : '')), 'ok');
+      renderLatex(formula, targetFontSize, recovered);
     } else {
       setStatus(t.noFormulaMetadata(name), 'err');
     }
-  }, [renderLatex, setStatus, t, handleFontChange, handleFontSizeChange]);
+  }, [renderLatex, setStatus, t, handleFontChange]);
 
-  const handleLoadFile = useCallback((file) => {
+  const loadPickerItem = useCallback(item => loadEquation(item.parsed, item.name), [loadEquation]);
+
+  const handleLoadFile = useCallback(async (file) => {
     if (!file) return;
-    if (!file.name.toLowerCase().endsWith('.svg') && file.type !== 'image/svg+xml') {
+    if (!isSvgFile(file) && !isPngFile(file)) {
       setStatus(t.selectSvgFile, 'err');
       return;
     }
-    const reader = new FileReader();
-    reader.onload  = e => { try { loadSvgContent(e.target.result, file.name); } catch (err) { setStatus(t.errorParsingSvg(err.message), 'err'); } };
-    reader.onerror = () => setStatus(t.errorReadingFile, 'err');
-    reader.readAsText(file);
-  }, [loadSvgContent, setStatus, t]);
+    let item;
+    try {
+      item = await readImageFile(file);
+    } catch {
+      setStatus(t.errorReadingFile, 'err');
+      return;
+    }
+    try { loadPickerItem(item); } catch (err) { setStatus(t.errorParsingSvg(err.message), 'err'); }
+  }, [loadPickerItem, setStatus, t]);
 
   const handleLoadDoc = useCallback(async (file) => {
     setStatus(t.extractingSvgs, '');
@@ -405,7 +417,7 @@ export default function App() {
         return;
       }
       if (svgs.length === 1) {
-        loadSvgContent(svgs[0].content, svgs[0].name);
+        loadPickerItem(svgs[0]);
         return;
       }
       setSvgPicker(svgs);
@@ -413,7 +425,7 @@ export default function App() {
     } catch (e) {
       setStatus(t.errorProcessingDoc(e.message), 'err');
     }
-  }, [loadSvgContent, setStatus, t]);
+  }, [loadPickerItem, setStatus, t]);
 
   const handleLoadFiles = useCallback(async (files) => {
     if (!files || files.length === 0) return;
@@ -431,23 +443,11 @@ export default function App() {
     setStatus(t.extractingSvgs, '');
     setSvgPicker([]);
 
-    const isSvg = f => f.name.toLowerCase().endsWith('.svg') || f.type === 'image/svg+xml';
     const isDoc = f => DOC_EXTENSIONS.includes(f.name.split('.').pop().toLowerCase());
 
     try {
       const groups = await Promise.all(files.map(f => {
-        if (isSvg(f)) {
-          return new Promise((res, rej) => {
-            const reader = new FileReader();
-            reader.onload  = e => {
-              const content = e.target.result;
-              const parsed  = parseSvgForLatex(content);
-              res([{ name: f.name, displayName: parsed?.fileName ?? null, eqName: parsed?.name ?? null, content, latex: parsed?.formula ?? null }]);
-            };
-            reader.onerror = () => rej(new Error(f.name));
-            reader.readAsText(f);
-          });
-        }
+        if (isSvgFile(f) || isPngFile(f)) return readImageFile(f).then(item => [item]);
         if (isDoc(f)) return extractSvgsFromDoc(f);
         return Promise.resolve([]);
       }));
@@ -458,7 +458,7 @@ export default function App() {
       if (all.length === 0) {
         setStatus(t.noSvgsFound, 'err');
       } else if (all.length === 1) {
-        loadSvgContent(all[0].content, all[0].name);
+        loadPickerItem(all[0]);
       } else {
         setSvgPicker(all);
         setStatus(t.svgsFound(all.length), '');
@@ -466,7 +466,7 @@ export default function App() {
     } catch (e) {
       setStatus(t.errorProcessingDoc(e.message), 'err');
     }
-  }, [handleLoadDoc, handleLoadFile, loadSvgContent, setStatus, t]);
+  }, [handleLoadDoc, handleLoadFile, loadPickerItem, setStatus, t]);
 
   return (
     <>
@@ -516,7 +516,7 @@ export default function App() {
         {svgPicker.length > 0 && (
           <SvgPicker
             items={svgPicker}
-            onSelect={(svg) => { loadSvgContent(svg.content, svg.name); setSvgPicker([]); }}
+            onSelect={(item) => { loadPickerItem(item); setSvgPicker([]); }}
             onClose={() => setSvgPicker([])}
           />
         )}

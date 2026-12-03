@@ -403,6 +403,35 @@ main {
 
 .act-btn[data-shortcut]:hover::after { opacity: 1; }
 
+/* Botón + desplegable de formato pegados (Descargar ▾, Copiar ▾) */
+.split-btn { display: inline-flex; align-items: stretch; }
+.split-btn .act-btn { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.split-btn .act-btn:active { transform: none; }
+.split-select {
+  font-size: 12px;
+  font-weight: 500;
+  font-family: var(--font-sans);
+  padding: 0 22px 0 9px;
+  margin-left: -0.5px;
+  border: 0.5px solid var(--border-2);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23888'/%3E%3C/svg%3E") no-repeat right 7px center;
+  color: var(--text);
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  outline: none;
+}
+.split-select:hover { background-color: var(--bg-2); }
+.split-btn.primary .split-select {
+  background-color: var(--info-bg);
+  color: var(--info-text);
+  border-color: var(--info-border);
+  border-left-color: color-mix(in srgb, var(--info-text) 30%, transparent);
+}
+.split-btn.primary .split-select:hover { opacity: 0.85; }
+.split-btn .act-btn:disabled, .split-select:disabled { opacity: 0.45; cursor: default; }
+
 /* ── Equation name control ───────────────────────────────────── */
 .eq-name-control {
   display: inline-flex;

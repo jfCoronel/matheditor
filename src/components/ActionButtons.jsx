@@ -79,14 +79,19 @@ function FontSelector({ font, onFontChange }) {
 const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
 const downloadShortcut = isMac ? '⌘S' : 'Ctrl+S';
 
-// Botón de copiar que confirma con un ✓ durante un momento
-function CopyButton({ icon, label, title, onCopy, disabled }) {
+// Botón con un desplegable pegado para elegir el formato (SVG por defecto).
+// `formats` = [{ value, label, title, action }]; si la acción devuelve true (las de
+// copiar), el icono pasa a ✓ durante un momento.
+function SplitButton({ icon, label, formats, primary, disabled, shortcutFor }) {
+  const { t } = useLanguage();
+  const [format, setFormat] = useState(formats[0].value);
   const [done, setDone] = useState(false);
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
+  const current = formats.find(f => f.value === format) ?? formats[0];
 
   async function handleClick() {
-    if (await onCopy()) {
+    if (await current.action()) {
       setDone(true);
       clearTimeout(timer.current);
       timer.current = setTimeout(() => setDone(false), 1500);
@@ -94,10 +99,19 @@ function CopyButton({ icon, label, title, onCopy, disabled }) {
   }
 
   return (
-    <button className="act-btn" onClick={handleClick} title={title} disabled={disabled}>
-      <Icon name={done ? 'check' : icon} />
-      {label}
-    </button>
+    <span className={`split-btn${primary ? ' primary' : ''}`}>
+      <button className={`act-btn${primary ? ' primary' : ''}`} onClick={handleClick}
+              title={current.title} disabled={disabled}
+              data-shortcut={shortcutFor?.[current.value]}>
+        <Icon name={done ? 'check' : icon} />
+        {label}
+      </button>
+      <select className="split-select" value={format} disabled={disabled}
+              aria-label={t.formatLabel(label)} title={current.title}
+              onChange={e => setFormat(e.target.value)}>
+        {formats.map(f => <option key={f.value} value={f.value} title={f.title}>{f.label}</option>)}
+      </select>
+    </span>
   );
 }
 
@@ -149,20 +163,18 @@ export function ActionButtons({
   const { t } = useLanguage();
   return (
     <div className="actions">
-      <button className="act-btn primary" onClick={onDownloadSvg} data-shortcut={downloadShortcut}>
-        <Icon name="download" />
-        {t.downloadSvg}
-      </button>
-      <button className="act-btn" onClick={onDownloadPng} title={t.downloadPngTitle} disabled={!canExport}>
-        <Icon name="download" />
-        PNG
-      </button>
-      <CopyButton icon="copy" label={t.copySvg} title={t.copySvgTitle}
-                  onCopy={onCopySvg} disabled={!canExport} />
-      <CopyButton icon="photo" label={t.copyPng} title={t.copyPngTitle}
-                  onCopy={onCopyPng} disabled={!canExport} />
-      <CopyButton icon="math-function" label={t.copyMathml} title={t.copyMathmlTitle}
-                  onCopy={onCopyMathml} disabled={!canExport} />
+      <SplitButton icon="download" label={t.download} primary disabled={!canExport}
+        shortcutFor={{ svg: downloadShortcut }}
+        formats={[
+          { value: 'svg', label: 'SVG', title: t.downloadSvgTitle, action: onDownloadSvg },
+          { value: 'png', label: 'PNG', title: t.downloadPngTitle, action: onDownloadPng },
+        ]} />
+      <SplitButton icon="copy" label={t.copy} disabled={!canExport}
+        formats={[
+          { value: 'svg',    label: 'SVG',    title: t.copySvgTitle,    action: onCopySvg },
+          { value: 'png',    label: 'PNG',    title: t.copyPngTitle,    action: onCopyPng },
+          { value: 'mathml', label: 'MathML', title: t.copyMathmlTitle, action: onCopyMathml },
+        ]} />
       <span className="actions-spacer" />
       <DisplaySelector display={display} onDisplayChange={onDisplayChange} />
       <ColorInput color={color} onColorChange={onColorChange} />

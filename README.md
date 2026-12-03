@@ -18,8 +18,9 @@ funciona sin conexión una vez cargada.
   LibreOffice), en PNG (Word, LibreOffice) o en MathML (Word la convierte en ecuación
   editable). Por qué hacen falta dos botones de imagen:
   [memory/portapapeles-pegado.md](memory/portapapeles-pegado.md).
-- **Recupera ecuaciones**: soltando un `.svg` o un documento (`.docx`, `.odt`, `.pptx`,
-  `.odp`…) se extraen sus ecuaciones y se cargan en el editor.
+- **Recupera ecuaciones**: soltando un `.svg`, un `.png` exportado por el editor o un
+  documento (`.docx`, `.odt`, `.pptx`, `.odp`…) se extraen sus ecuaciones, en SVG o en
+  PNG, y se cargan en el editor.
 - **Convierte documentos enteros** (`.docx` y `.odt`): sustituye cada `$$…$$` (LaTeX) y
   `$$$…$$$` (AsciiMath) por su imagen SVG en el mismo sitio, y también al revés.
   El resultado se guarda junto al original como `*_svg` o `*_code`.
@@ -87,5 +88,8 @@ bloque `<metadata>` pero conserva el `id` del elemento raíz:
   y otras herramientas que sí lo respetan.
 
 Al abrir un SVG se lee primero `<metadata>` y, si no está, el `id`. Cualquier campo
-nuevo tiene que ir en los dos sitios. Más detalles en
+nuevo tiene que ir en los dos sitios.
+
+Los PNG llevan la misma cadena `lxs2-…` en un bloque `tEXt` con la clave `lxs2`, y
+además el código a la vista en otro con la clave `LaTeX`. Más detalles en
 [memory/word-svg-metadata.md](memory/word-svg-metadata.md).

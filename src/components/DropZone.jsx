@@ -51,12 +51,12 @@ export function DropZone({ onFiles }) {
         onKeyDown={handleKeyDown}
       >
         <Icon name="file-upload" />
-        {t.dropZonePre} <strong>.svg</strong> {t.dropZoneMid} <strong>.odt · .odp · .docx · .pptx</strong> {t.dropZonePost}
+        {t.dropZonePre} <strong>.svg · .png</strong> {t.dropZoneMid} <strong>.odt · .odp · .docx · .pptx</strong> {t.dropZonePost}
       </div>
       <input
         ref={fileInputRef}
         type="file"
-        accept=".svg,image/svg+xml,.odt,.odp,.ods,.docx,.pptx,.xlsx"
+        accept=".svg,image/svg+xml,.png,image/png,.odt,.odp,.ods,.docx,.pptx,.xlsx"
         multiple
         style={{ display: 'none' }}
         onChange={handleFileChange}

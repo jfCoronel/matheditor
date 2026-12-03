@@ -10,7 +10,7 @@ function svgToDataUri(content) {
 function PickerItem({ svg, onSelect }) {
   const { t } = useLanguage();
   const [expanded, setExpanded] = useState(false);
-  const uri = useMemo(() => svgToDataUri(svg.content), [svg.content]);
+  const uri = useMemo(() => svg.previewUrl ?? svgToDataUri(svg.content), [svg.previewUrl, svg.content]);
 
   return (
     <div className="svg-picker-row">
@@ -29,7 +29,7 @@ function PickerItem({ svg, onSelect }) {
           }
         </div>
       </button>
-      {!svg.latex && (
+      {!svg.latex && svg.content && (
         <button
           className="svg-picker-debug"
           title={t.viewSvgContent}
@@ -38,7 +38,7 @@ function PickerItem({ svg, onSelect }) {
           <Icon name={expanded ? 'chevron-up' : 'code'} />
         </button>
       )}
-      {!svg.latex && expanded && (
+      {!svg.latex && svg.content && expanded && (
         <pre className="svg-picker-raw">{svg.content.slice(0, 600)}</pre>
       )}
     </div>

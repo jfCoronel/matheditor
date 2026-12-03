@@ -15,6 +15,8 @@ Word (docx/pptx) strips the SVG `<metadata>` block entirely when embedding or re
 
 **How to apply:** Any new per-SVG metadata field must be encoded in BOTH `<metadata>` AND the `lxs2-` id. The loader (`parseSvgForLatex`) reads `<metadata>` first, then falls back to the id if metadata was stripped.
 
+PNGs (download, "Copiar PNG", docx fallback) carry the same `lxs2-…` string in a `tEXt` chunk keyed `lxs2` (plus the bare source under `LaTeX`), so they can be reopened too; `parsePngForLatex` reads them. Checked in December 2026: LibreOffice keeps the PNG bytes intact (HTML import, saved as docx/odt), and Word keeps them when the PNG is pasted with "Copiar → PNG" and the docx is saved, so the equation is recovered by dropping the docx in the editor.
+
 Key files:
-- `src/utils/svgUtils.js` — `encodeMetadataId`, `injectFilenameInSvg`
-- `src/utils/svgLoader.js` — `decodeLatexId`, `parseSvgForLatex`
+- `src/utils/svgUtils.js` — `encodeMetadataId`, `injectFilenameInSvg`, `addPngMetadataId`
+- `src/utils/svgLoader.js` — `decodeLatexId`, `parseSvgForLatex`, `parsePngForLatex`

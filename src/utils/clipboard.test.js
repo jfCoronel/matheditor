@@ -2,7 +2,8 @@
 // (el Blob de jsdom no tiene arrayBuffer(); aquí no hace falta DOM)
 import { describe, it, expect } from 'vitest';
 import { cleanMathml, svgSizePt } from './clipboard';
-import { addPngDpi, addPngLatexMetadata } from './svgUtils';
+import { addPngDpi, addPngLatexMetadata, addPngMetadataId } from './svgUtils';
+import { parsePngForLatex } from './svgLoader';
 
 describe('cleanMathml', () => {
   it('quita los data-* de MathJax y los espacios entre etiquetas', () => {
@@ -63,5 +64,37 @@ describe('bloques de la PNG', () => {
   it('se combina con el bloque tEXt del código', async () => {
     const png = await addPngLatexMetadata(await addPngDpi(tinyPng(), 288), 'x^2');
     expect(chunkTypes(new Uint8Array(await png.arrayBuffer()))).toEqual(['IHDR', 'tEXt', 'pHYs', 'IEND']);
+  });
+});
+
+describe('metadatos completos en la PNG', () => {
+  const meta = { f: '\\int_0^1 x\\,dx', m: 'tex', s: 14, ff: 'fira', n: '3', c: '#c00000', d: 0 };
+  const id   = 'lxs2-' + Buffer.from(JSON.stringify(meta)).toString('base64url');
+  const svg  = `<svg xmlns="http://www.w3.org/2000/svg" id="${id}" width="10pt" height="5pt"></svg>`;
+  const bytesOf = async blob => new Uint8Array(await blob.arrayBuffer());
+
+  it('lleva el id lxs2 del SVG y se recupera todo', async () => {
+    const png = await addPngMetadataId(await addPngLatexMetadata(await addPngDpi(tinyPng(), 288), meta.f), svg);
+    const bytes = await bytesOf(png);
+    expect(chunkTypes(bytes)).toEqual(['IHDR', 'tEXt', 'tEXt', 'pHYs', 'IEND']);
+    expect(parsePngForLatex(bytes)).toEqual({
+      formula: meta.f, mode: 'tex', fontSize: 14, fontFamily: 'fira', fileName: null,
+      name: '3', color: '#c00000', display: false,
+    });
+  });
+
+  it('una PNG antigua, solo con el bloque LaTeX, da la fórmula', async () => {
+    const bytes = await bytesOf(await addPngLatexMetadata(tinyPng(), 'a^2+b^2'));
+    expect(parsePngForLatex(bytes)).toMatchObject({ formula: 'a^2+b^2', mode: 'tex', fontSize: null });
+  });
+
+  it('una PNG cualquiera, o algo que no es PNG, da null', async () => {
+    expect(parsePngForLatex(await bytesOf(tinyPng()))).toBeNull();
+    expect(parsePngForLatex(new TextEncoder().encode('<svg/>'))).toBeNull();
+  });
+
+  it('sin id lxs2 en el SVG no añade nada', async () => {
+    const png = await addPngMetadataId(tinyPng(), '<svg width="1pt"/>');
+    expect(chunkTypes(await bytesOf(png))).toEqual(['IHDR', 'IEND']);
   });
 });

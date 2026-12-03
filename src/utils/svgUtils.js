@@ -179,17 +179,31 @@ async function insertPngChunk(pngBlob, typeName, data) {
   return new Blob([out], { type: 'image/png' });
 }
 
-// Injects a PNG tEXt chunk with the LaTeX source.
-export async function addPngLatexMetadata(pngBlob, latex) {
+// Injects a PNG tEXt chunk: keyword, a zero byte and the text. The text goes as
+// UTF-8 (strictly tEXt is Latin-1, but readers of ours and others cope).
+async function addPngText(pngBlob, keyword, text) {
   const enc  = new TextEncoder();
-  const key  = enc.encode('LaTeX');
-  const val  = enc.encode(latex);
+  const key  = enc.encode(keyword);
+  const val  = enc.encode(text);
 
   const data = new Uint8Array(key.length + 1 + val.length);
   data.set(key);
   data[key.length] = 0;
   data.set(val, key.length + 1);
   return insertPngChunk(pngBlob, 'tEXt', data);
+}
+
+// The LaTeX source in plain sight, for other tools.
+export function addPngLatexMetadata(pngBlob, latex) {
+  return addPngText(pngBlob, 'LaTeX', latex);
+}
+
+// The full metadata (mode, size, font, name, colour…), as the same lxs2-… string
+// the exported SVG carries in its root id, under the keyword 'lxs2'. It is plain
+// ASCII, so tEXt holds it without question. This is what lets the editor reopen a PNG.
+export function addPngMetadataId(pngBlob, svgString) {
+  const id = /<svg\b[^>]*?\sid="(lxs2-[\w-]+)"/.exec(svgString)?.[1];
+  return id ? addPngText(pngBlob, 'lxs2', id) : pngBlob;
 }
 
 // Declares the resolution in a pHYs chunk. svgToPngBlob renders at `scale` times
@@ -206,10 +220,11 @@ export async function addPngDpi(pngBlob, dpi) {
 }
 
 // PNG of an exported SVG: rendered at `scale` times its size, with the resolution
-// declared so it lands at its real size in points, and the source code inside.
+// declared so it lands at its real size in points, and the source code and the
+// metadata of the SVG inside so the editor can reopen it.
 export async function equationPng(svgString, source, scale = 3) {
   const png = await addPngDpi(await svgToPngBlob(svgString, scale), 96 * scale);
-  return addPngLatexMetadata(png, source);
+  return addPngMetadataId(await addPngLatexMetadata(png, source), svgString);
 }
 
 // SVG for pasting through HTML, which is what Pages and LibreOffice read:

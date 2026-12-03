@@ -1,4 +1,4 @@
-import { buildExportSvg, svgToPngBlob, addPngLatexMetadata } from './svgUtils';
+import { buildExportSvg, equationPng } from './svgUtils';
 
 // MathJax never rejects on a bad expression, and it signals the two failure kinds
 // differently. Both are read off the serialized SVG so the exact same rules can be
@@ -75,7 +75,7 @@ export function createMathRenderer({ font = '' } = {}) {
     if (error) throw new Error(error);
 
     const svg = buildExportSvg(svgEl, source, fontSize, mode, font, String(name));
-    const png = await addPngLatexMetadata(await svgToPngBlob(svg, 3), source);
+    const png = await equationPng(svg, source);
 
     return {
       svg,

@@ -103,3 +103,43 @@ export function parseSvgForLatex(svgText) {
   if (!formula) return null;
   return { formula: unescapeXml(formula.trim()), mode, fontSize, fontFamily, fileName, name, color, display };
 }
+
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+// The tEXt chunks of a PNG as { keyword: text }. Text decoded as UTF-8, as we write it.
+function pngTextChunks(bytes) {
+  const texts = {};
+  if (bytes.length < 8 || PNG_SIGNATURE.some((b, i) => bytes[i] !== b)) return texts;
+  const dv  = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const dec = new TextDecoder();
+  for (let i = 8; i + 8 <= bytes.length;) {
+    const len  = dv.getUint32(i);
+    const type = String.fromCharCode(...bytes.subarray(i + 4, i + 8));
+    if (type === 'IEND' || i + 12 + len > bytes.length) break;
+    if (type === 'tEXt') {
+      const data = bytes.subarray(i + 8, i + 8 + len);
+      const sep  = data.indexOf(0);
+      if (sep > 0) texts[dec.decode(data.subarray(0, sep))] = dec.decode(data.subarray(sep + 1));
+    }
+    i += 12 + len;
+  }
+  return texts;
+}
+
+// Same result as parseSvgForLatex, from the bytes of a PNG exported by the editor.
+// Since 0.8.0 the PNG carries the SVG's lxs2-… id under 'lxs2'; older ones only the
+// source under 'LaTeX', without the mode (taken as LaTeX, which it nearly always was).
+export function parsePngForLatex(bytes) {
+  const texts = pngTextChunks(bytes);
+  if (texts.lxs2?.startsWith('lxs2-')) {
+    try {
+      const d = decodeLatexId(texts.lxs2);
+      if (d.formula) return { ...d, formula: d.formula.trim() };
+    } catch { /* malformed: try the plain source */ }
+  }
+  if (!texts.LaTeX?.trim()) return null;
+  return {
+    formula: texts.LaTeX.trim(), mode: 'tex', fontSize: null, fontFamily: null,
+    fileName: null, name: null, color: null, display: null,
+  };
+}
