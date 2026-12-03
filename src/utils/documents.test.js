@@ -6,8 +6,8 @@ import { convertDocx } from './docxInject';
 import { revertDocx } from './docxRevert';
 import { convertOdt } from './odtInject';
 import { revertOdt } from './odtRevert';
-import { buildExportSvg } from './svgUtils';
 import { parseSvgForLatex } from './svgLoader';
+import { fakeRender } from './testHelpers';
 
 // Conversión completa de los documentos de ejemplo, expresiones → SVG → expresiones,
 // sin MathJax: el render se inyecta, así que basta uno falso que genere el mismo
@@ -15,22 +15,6 @@ import { parseSvgForLatex } from './svgLoader';
 
 // vitest se ejecuta desde la raíz del proyecto
 const ejemplo = name => readFileSync(resolve(process.cwd(), 'ejemplos', name));
-
-function fakeRender({ source, mode, fontSize, name }) {
-  const depth = [...source.replace(/\\[{}]/g, '')].reduce(
-    (d, c) => d + (c === '{') - (c === '}'), 0);
-  if (mode === 'tex' && depth !== 0) throw new Error('Missing close brace');
-
-  const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  el.setAttribute('viewBox', '0 -750 2000 1000');
-  return {
-    // jsdom duplica el xmlns al serializar (el navegador no): se quita el repetido
-    svg: buildExportSvg(el, source, fontSize, mode, '', String(name))
-      .replace(/ xmlns="http:\/\/www\.w3\.org\/2000\/svg"(?=[^>]* xmlns="http:\/\/www\.w3\.org\/2000\/svg")/, ''),
-    png: new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
-    widthPt: 24, heightPt: 12, depthPt: 3,
-  };
-}
 
 // Texto de cada párrafo, para comparar el documento antes y después
 async function paragraphs(buffer, format) {

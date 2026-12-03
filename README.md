@@ -26,6 +26,10 @@ funciona sin conexión una vez cargada.
   imágenes SVG o PNG del editor (las pegadas con Copiar → PNG, por ejemplo) vuelven a
   ser código.
   El resultado se guarda junto al original como `*_svg` o `*_code`.
+- **Edita ecuaciones dentro de un documento** (`.docx` y `.odt`, solo en Chrome y Edge):
+  se abre el documento, se elige una ecuación de la lista, se edita y se actualiza en
+  el propio archivo, sin pasar por el código. Avisa si el documento ha cambiado por
+  fuera (y lo recarga solo) y permite deshacer paso a paso.
 - **Escritura a mano**: se dibuja la ecuación y Gemini la convierte en código. Usa la
   API key de Gemini del propio usuario, que se guarda solo en su navegador.
 - Interfaz en español e inglés, tema claro y oscuro.
@@ -70,6 +74,7 @@ src/
     docxInject.js / docxRevert.js   conversión de .docx en los dos sentidos
     odtInject.js  / odtRevert.js    conversión de .odt en los dos sentidos
     docFile.js            abrir y guardar junto al original (File System Access API)
+    docEdit.js            listar y sustituir una ecuación dentro de un .docx o .odt
     handwriting.js        llamada a Gemini para la escritura a mano
   i18n/                   textos en español e inglés
   data/                   ejemplos y autocompletado

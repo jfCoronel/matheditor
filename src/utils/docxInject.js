@@ -80,7 +80,7 @@ async function defaultFontSize(zip) {
 
 // ------------------------------------------------------------- package surgery
 
-function nextRelId(relsDoc) {
+export function nextRelId(relsDoc) {
   const used = findAll(relsDoc.documentElement, NS.rel, 'Relationship')
     .map(r => parseInt((r.getAttribute('Id') || '').replace(/^rId/, ''), 10))
     .filter(Number.isFinite);
@@ -88,7 +88,7 @@ function nextRelId(relsDoc) {
   return () => `rId${n++}`;
 }
 
-function addRelationship(relsDoc, id, type, target) {
+export function addRelationship(relsDoc, id, type, target) {
   const rel = relsDoc.createElementNS(NS.rel, 'Relationship');
   rel.setAttribute('Id', id);
   rel.setAttribute('Type', type);
@@ -96,7 +96,7 @@ function addRelationship(relsDoc, id, type, target) {
   relsDoc.documentElement.appendChild(rel);
 }
 
-function ensureContentTypes(ctDoc, extensions, overrides) {
+export function ensureContentTypes(ctDoc, extensions, overrides) {
   const root = ctDoc.documentElement;
   const haveDefault  = new Set(findAll(root, NS.ct, 'Default').map(d => (d.getAttribute('Extension') || '').toLowerCase()));
   const haveOverride = new Set(findAll(root, NS.ct, 'Override').map(o => o.getAttribute('PartName')));
@@ -131,7 +131,7 @@ async function reservedNames(zip) {
   return names;
 }
 
-const safeName = name => String(name).replace(/[^A-Za-z0-9._-]/g, '_');
+export const safeName = name => String(name).replace(/[^A-Za-z0-9._-]/g, '_');
 
 // ------------------------------------------------------------------- fragments
 

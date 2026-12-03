@@ -137,7 +137,7 @@ function automaticStyles(doc) {
   return created;
 }
 
-function addManifestEntry(mDoc, path, mediaType) {
+export function addManifestEntry(mDoc, path, mediaType) {
   const already = findAll(mDoc.documentElement, ODF.manifest, 'file-entry')
     .some(e => e.getAttributeNS(ODF.manifest, 'full-path') === path);
   if (already) return;

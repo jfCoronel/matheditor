@@ -32,10 +32,36 @@ Cosas que hay que investigar:
 **Why:** cerraría el ciclo con Word: hoy se puede llevar una ecuación a Word como
 ecuación editable, pero no traerla de vuelta.
 
+## Visor del documento para elegir la ecuación
+
+Hoy la ecuación a editar se elige en una lista con buscador ([[doc-edicion]]). La
+idea es enseñar el documento tal como es y elegir la ecuación pulsándola en él,
+viéndola en su contexto.
+
+Por dónde empezar:
+- **.docx:** la librería `docx-preview` pinta un .docx como HTML en el navegador,
+  con texto, estilos, tablas e imágenes, y con bastante fidelidad, aunque no
+  exacta: la paginación y algunos detalles son aproximados. Las imágenes salen en el
+  mismo orden que los `w:drawing`, que es justo como `docEdit.js` identifica las
+  ecuaciones (por posición), así que pulsar una se traduce directamente en elegirla.
+  Habría que comprobar que ese orden coincide siempre: cabeceras, cuadros de texto,
+  imágenes flotantes.
+- **.odt:** no hay una librería equivalente que esté mantenida. Para navegar bastaría
+  con pintar nosotros `content.xml` como HTML sencillo (párrafos, títulos, listas,
+  tablas e imágenes), sin buscar fidelidad.
+- **Fidelidad total**, con las páginas como en Word: solo con LibreOffice compilado
+  para el navegador (WebAssembly). Pesa decenas de MB; no compensa para esto.
+- Detalles: resaltar las ecuaciones al pasar el ratón, marcar las ya modificadas,
+  y repintar solo la ecuación cambiada al guardar, sin volver a pintar el documento.
+
+**Why:** con documentos largos y muchas ecuaciones, la lista obliga a reconocer la
+ecuación por su código o su nombre; en el documento se ve dónde está y qué la rodea.
+
 ## Lo que queda de la lista de mejoras (diciembre de 2026)
 
-Hechas en las versiones 0.8.0 y 0.8.1: dependencias del CDN, limpieza y README,
-tests, copiar al portapapeles y opciones de exportación. Pendientes, por orden de
+Hechas en las versiones 0.8.x: dependencias del CDN, limpieza y README, tests,
+copiar al portapapeles y opciones de exportación. En la 0.9.0, la edición de
+ecuaciones dentro del documento ([[doc-edicion]]). Pendientes, por orden de
 impacto:
 
 - PWA sin conexión de verdad: guardar MathJax y sus fuentes en la caché.

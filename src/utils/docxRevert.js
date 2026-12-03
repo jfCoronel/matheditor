@@ -20,7 +20,7 @@ const RELS     = 'word/_rels/document.xml.rels';
 
 // ------------------------------------------------------------------ navigation
 
-function relationships(relsDoc) {
+export function relationships(relsDoc) {
   const map = new Map();
   for (const r of findAll(relsDoc.documentElement, NS.rel, 'Relationship')) {
     if (r.getAttribute('TargetMode') === 'External') continue;
@@ -31,10 +31,10 @@ function relationships(relsDoc) {
 
 // Relationship targets are relative to word/, but Word also writes them absolute
 // ('/word/media/x.svg') when it feels like it.
-const partPath = target =>
+export const partPath = target =>
   'word/' + String(target).replace(/^\/?word\//, '').replace(/^\.?\//, '');
 
-const ancestorRun = el => {
+export const ancestorRun = el => {
   for (let n = el.parentNode; n; n = n.parentNode) {
     if (n.nodeType === 1 && n.namespaceURI === NS.w && n.localName === 'r') return n;
   }
@@ -44,7 +44,7 @@ const ancestorRun = el => {
 // An SVG equation is drawn from <asvg:svgBlip>, and the <a:blip> around it points
 // at the raster fallback; a pasted PNG has only the <a:blip>. The image to read
 // is the SVG when there is one. Both relationships die with the run.
-function blipRefs(drawing) {
+export function blipRefs(drawing) {
   const svgRid = findAll(drawing, NS.asvg, 'svgBlip')[0]?.getAttributeNS(NS.r, 'embed') || null;
   const pngRid = findAll(drawing, NS.a, 'blip')[0]?.getAttributeNS(NS.r, 'embed') || null;
   const imageRid = svgRid ?? pngRid;
@@ -64,7 +64,7 @@ function textRun(doc, text) {
 }
 
 // Every r:id / r:embed still present anywhere in the body after the surgery.
-function liveRelIds(doc) {
+export function liveRelIds(doc) {
   const used = new Set();
   for (const el of Array.from(doc.getElementsByTagName('*'))) {
     for (const a of Array.from(el.attributes)) {

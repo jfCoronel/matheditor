@@ -1,0 +1,287 @@
+// Editing one equation in place inside a .docx or .odt that already has its
+// equations as images (converted with «Código → SVG» or pasted with Copiar).
+//
+// An equation is identified by its position among the document's images
+// (w:drawing in docx, draw:frame with an image in odt), in document order. The
+// position is only valid for the exact bytes it was read from: after any change
+// to the file, list again.
+//
+// Updating never touches the old image files in place. Word stores identical
+// images once, so two equal equations can share one file, and overwriting it would
+// change both. The edited equation gets files of its own, and the old ones are
+// dropped only when nothing else points at them.
+
+import JSZip from 'jszip';
+import { parseImageForLatex } from './svgLoader';
+import { pickerItem } from './docUtils';
+import { NS, SVG_EXT_URI, ptToEmu } from './ooxml';
+import { parseXml, serialize, childrenNS, findAll } from './xmlUtils';
+import { relationships, partPath as docxPart, ancestorRun, blipRefs, liveRelIds } from './docxRevert';
+import { nextRelId, addRelationship, ensureContentTypes, safeName } from './docxInject';
+import { ODF, addManifestEntry } from './odtInject';
+import { imageBytes, liveHrefs, partPath as odtPart } from './odtRevert';
+
+const DOCX = { doc: 'word/document.xml', rels: 'word/_rels/document.xml.rels', types: '[Content_Types].xml' };
+const ODT  = { content: 'content.xml', styles: 'styles.xml', manifest: 'META-INF/manifest.xml' };
+const IMAGE_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image';
+
+export const docKind = name => {
+  const ext = String(name).split('.').pop().toLowerCase();
+  return ext === 'docx' || ext === 'odt' ? ext : null;
+};
+
+// ------------------------------------------------------------------ listing
+
+/**
+ * The equations of a document, as picker items with `index` (their position) added.
+ * Images without the editor's metadata are not listed.
+ */
+export async function listDocEquations(data, kind) {
+  const zip = await JSZip.loadAsync(data);
+  return kind === 'odt' ? listOdt(zip) : listDocx(zip);
+}
+
+async function itemFor(index, path, bytes, entryOrNull) {
+  const { meta, raster } = parseImageForLatex(bytes);
+  if (!meta?.formula) return null;
+  const name = path ? path.split('/').pop() : `#${index + 1}`;
+  const extra = raster
+    ? { previewUrl: `data:image/png;base64,${await toBase64(bytes, entryOrNull)}` }
+    : { content: new TextDecoder().decode(bytes) };
+  return { ...pickerItem(name, meta, extra), index };
+}
+
+async function toBase64(bytes, entry) {
+  if (entry) return entry.async('base64');
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+async function listDocx(zip) {
+  const doc  = parseXml(await requireEntry(zip, DOCX.doc).async('string'));
+  const rels = relationships(parseXml(await requireEntry(zip, DOCX.rels).async('string')));
+  const items = [];
+  const drawings = findAll(doc.documentElement, NS.w, 'drawing');
+  for (let i = 0; i < drawings.length; i++) {
+    const refs   = blipRefs(drawings[i]);
+    const target = refs && rels.get(refs.imageRid);
+    const entry  = target && zip.file(docxPart(target));
+    if (!entry) continue;
+    const item = await itemFor(i, docxPart(target), await entry.async('uint8array'), entry);
+    if (item) items.push(item);
+  }
+  return items;
+}
+
+const odtFrames = doc =>
+  findAll(doc.documentElement, ODF.draw, 'frame').filter(f => findAll(f, ODF.draw, 'image')[0]);
+
+async function listOdt(zip) {
+  const doc = parseXml(await requireEntry(zip, ODT.content).async('string'));
+  const frames = odtFrames(doc);
+  const items = [];
+  for (let i = 0; i < frames.length; i++) {
+    const found = await imageBytes(zip, findAll(frames[i], ODF.draw, 'image')[0]);
+    if (!found) continue;
+    const item = await itemFor(i, found.path, found.bytes, found.path && zip.file(found.path));
+    if (item) items.push(item);
+  }
+  return items;
+}
+
+function requireEntry(zip, path) {
+  const entry = zip.file(path);
+  if (!entry) throw new Error(`El documento no es válido (falta ${path})`);
+  return entry;
+}
+
+/**
+ * After reloading the document, the equation that was being edited: same name,
+ * source and mode (it may have moved). With several, the nearest to where it was;
+ * with none, null.
+ */
+export function findSameEquation(old, equations) {
+  if (!old) return null;
+  const matches = equations.filter(e =>
+    e.latex === old.latex && e.eqName === old.eqName && e.parsed?.mode === old.parsed?.mode);
+  if (!matches.length) return null;
+  return matches.reduce((a, b) => (Math.abs(b.index - old.index) < Math.abs(a.index - old.index) ? b : a)).index;
+}
+
+// ------------------------------------------------------------------ updating
+
+/**
+ * Replaces the equation at `index` with a new rendering and returns the new
+ * document bytes.
+ *   eq = { svg: string, png: Uint8Array, widthPt, heightPt, depthPt, source, name }
+ * Throws Error('equation-gone') when there is no equation image at that position.
+ */
+export async function updateDocEquation(data, kind, index, eq) {
+  const zip = await JSZip.loadAsync(data);
+  if (kind === 'odt') await updateOdt(zip, index, eq);
+  else                await updateDocx(zip, index, eq);
+
+  if (kind === 'odt') {
+    // The mimetype entry must stay first and uncompressed for the package to be recognised.
+    const mimetype = zip.file('mimetype');
+    if (mimetype) zip.file('mimetype', await mimetype.async('string'), { compression: 'STORE' });
+  }
+  return zip.generateAsync({
+    type: 'uint8array',
+    compression: 'DEFLATE',
+  });
+}
+
+// 'eq-3' -> 'eq-3', or 'eq-3-2', 'eq-3-3'… if those files exist already
+function freeBase(zip, dir, base, exts) {
+  for (let n = 1; ; n++) {
+    const name = n === 1 ? base : `${base}-${n}`;
+    if (exts.every(ext => !zip.file(`${dir}${name}.${ext}`))) return name;
+  }
+}
+
+const baseFor = eq => `eq-${safeName(eq.name || 'ecuacion')}`;
+
+async function updateDocx(zip, index, eq) {
+  const doc     = parseXml(await requireEntry(zip, DOCX.doc).async('string'));
+  const relsDoc = parseXml(await requireEntry(zip, DOCX.rels).async('string'));
+  const rels    = relationships(relsDoc);
+
+  const drawing = findAll(doc.documentElement, NS.w, 'drawing')[index];
+  const refs    = drawing && blipRefs(drawing);
+  const blip    = drawing && findAll(drawing, NS.a, 'blip')[0];
+  if (!refs || !blip) throw new Error('equation-gone');
+
+  // 1. New image files and relationships, like «Código → SVG» writes them.
+  const base   = freeBase(zip, 'word/media/', baseFor(eq), ['svg', 'png']);
+  const newRid = nextRelId(relsDoc);
+  const svgRid = newRid();
+  const pngRid = newRid();
+  zip.file(`word/media/${base}.svg`, eq.svg);
+  zip.file(`word/media/${base}.png`, eq.png);
+  addRelationship(relsDoc, svgRid, IMAGE_REL, `media/${base}.svg`);
+  addRelationship(relsDoc, pngRid, IMAGE_REL, `media/${base}.png`);
+
+  // 2. Point the picture at them. A pasted PNG has no SVG extension yet: add it,
+  //    so the equation becomes vector in Word from now on.
+  blip.setAttributeNS(NS.r, 'r:embed', pngRid);
+  let svgBlip = findAll(blip, NS.asvg, 'svgBlip')[0];
+  if (!svgBlip) {
+    let extLst = childrenNS(blip, NS.a, 'extLst')[0];
+    if (!extLst) extLst = blip.appendChild(doc.createElementNS(NS.a, 'a:extLst'));
+    const ext = extLst.appendChild(doc.createElementNS(NS.a, 'a:ext'));
+    ext.setAttribute('uri', SVG_EXT_URI);
+    svgBlip = ext.appendChild(doc.createElementNS(NS.asvg, 'asvg:svgBlip'));
+  }
+  svgBlip.setAttributeNS(NS.r, 'r:embed', svgRid);
+
+  // 3. Real size. A crop left over from the old picture would cut the new one.
+  for (const sr of findAll(drawing, NS.a, 'srcRect')) sr.parentNode.removeChild(sr);
+  const cx = String(ptToEmu(eq.widthPt));
+  const cy = String(ptToEmu(eq.heightPt));
+  for (const ext of findAll(drawing, NS.wp, 'extent')) { ext.setAttribute('cx', cx); ext.setAttribute('cy', cy); }
+  for (const xfrm of findAll(drawing, NS.a, 'xfrm')) {
+    for (const ext of childrenNS(xfrm, NS.a, 'ext')) { ext.setAttribute('cx', cx); ext.setAttribute('cy', cy); }
+  }
+  const docPr = findAll(drawing, NS.wp, 'docPr')[0];
+  if (docPr) docPr.setAttribute('descr', eq.source);
+
+  // 4. Baseline. Within a line of text the image is lowered by what hangs below
+  //    the baseline, as «Código → SVG» does; an equation alone in its paragraph
+  //    is left where it is.
+  const run = ancestorRun(drawing);
+  if (run && childrenNS(drawing, NS.wp, 'inline')[0] && !aloneInParagraph(run, drawing)) {
+    setPosition(doc, run, -Math.round(eq.depthPt * 2));
+  }
+
+  // 5. Drop the old files if nothing else uses them (Word may share them).
+  const live = liveRelIds(doc);
+  for (const rid of new Set([refs.svgRid, refs.pngRid])) {
+    if (!rid || live.has(rid)) continue;
+    const target = rels.get(rid);
+    if (target) zip.remove(docxPart(target));
+    for (const r of findAll(relsDoc.documentElement, NS.rel, 'Relationship')) {
+      if (r.getAttribute('Id') === rid) r.parentNode.removeChild(r);
+    }
+  }
+
+  const ctDoc = parseXml(await requireEntry(zip, DOCX.types).async('string'));
+  ensureContentTypes(ctDoc, ['svg', 'png'], []);
+  zip.file(DOCX.types, serialize(ctDoc));
+  zip.file(DOCX.rels,  serialize(relsDoc));
+  zip.file(DOCX.doc,   serialize(doc));
+}
+
+function aloneInParagraph(run, drawing) {
+  let p = run.parentNode;
+  while (p && !(p.namespaceURI === NS.w && p.localName === 'p')) p = p.parentNode;
+  if (!p) return false;
+  const text = findAll(p, NS.w, 't').map(t => t.textContent).join('');
+  return !text.trim() && findAll(p, NS.w, 'drawing').every(d => d === drawing);
+}
+
+// w:position must sit in its place inside w:rPr (strict readers reject it out of
+// order): before the first of these, if any.
+const AFTER_POSITION = ['sz', 'szCs', 'highlight', 'u', 'effect', 'bdr', 'shd', 'fitText',
+  'vertAlign', 'rtl', 'cs', 'em', 'lang', 'eastAsianLayout', 'specVanish', 'oMath'];
+
+function setPosition(doc, run, halfPoints) {
+  let rPr = childrenNS(run, NS.w, 'rPr')[0];
+  if (!rPr) {
+    if (!halfPoints) return;
+    rPr = run.insertBefore(doc.createElementNS(NS.w, 'w:rPr'), run.firstChild);
+  }
+  let pos = childrenNS(rPr, NS.w, 'position')[0];
+  if (!halfPoints) { if (pos) rPr.removeChild(pos); return; }
+  if (!pos) {
+    pos = doc.createElementNS(NS.w, 'w:position');
+    const next = Array.from(rPr.childNodes).find(n => n.nodeType === 1 && AFTER_POSITION.includes(n.localName));
+    rPr.insertBefore(pos, next ?? null);
+  }
+  pos.setAttributeNS(NS.w, 'w:val', String(halfPoints));
+}
+
+async function updateOdt(zip, index, eq) {
+  const doc   = parseXml(await requireEntry(zip, ODT.content).async('string'));
+  const frame = odtFrames(doc)[index];
+  if (!frame) throw new Error('equation-gone');
+
+  // LibreOffice may keep a PNG copy next to the SVG as a second draw:image; the
+  // new frame carries only the SVG, as «Código → SVG» writes it.
+  const images = findAll(frame, ODF.draw, 'image');
+  const oldPaths = images.map(img => img.getAttributeNS(ODF.xlink, 'href')).filter(Boolean).map(odtPart);
+
+  const base = freeBase(zip, 'Pictures/', baseFor(eq), ['svg']);
+  const href = `Pictures/${base}.svg`;
+  zip.file(href, eq.svg);
+
+  const img = doc.createElementNS(ODF.draw, 'draw:image');
+  img.setAttributeNS(ODF.xlink, 'xlink:href', href);
+  img.setAttributeNS(ODF.xlink, 'xlink:type', 'simple');
+  img.setAttributeNS(ODF.xlink, 'xlink:show', 'embed');
+  img.setAttributeNS(ODF.xlink, 'xlink:actuate', 'onLoad');
+  img.setAttributeNS(ODF.draw, 'draw:mime-type', 'image/svg+xml');
+  frame.insertBefore(img, images[0]);
+  for (const old of images) old.parentNode.removeChild(old);
+
+  frame.setAttributeNS(ODF.svg, 'svg:width',  `${eq.widthPt.toFixed(3)}pt`);
+  frame.setAttributeNS(ODF.svg, 'svg:height', `${eq.heightPt.toFixed(3)}pt`);
+
+  const stylesEntry = zip.file(ODT.styles);
+  const stylesDoc   = stylesEntry ? parseXml(await stylesEntry.async('string')) : null;
+  const live = liveHrefs([doc, stylesDoc]);
+  const gone = new Set(oldPaths.filter(p => !live.has(p)));
+  for (const p of gone) zip.remove(p);
+
+  const manifest = zip.file(ODT.manifest);
+  if (manifest) {
+    const mDoc = parseXml(await manifest.async('string'));
+    for (const e of findAll(mDoc.documentElement, ODF.manifest, 'file-entry')) {
+      if (gone.has(e.getAttributeNS(ODF.manifest, 'full-path'))) e.parentNode.removeChild(e);
+    }
+    addManifestEntry(mDoc, href, 'image/svg+xml');
+    zip.file(ODT.manifest, serialize(mDoc));
+  }
+  zip.file(ODT.content, serialize(doc));
+}

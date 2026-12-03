@@ -16,7 +16,7 @@ const DIRECTIONS = {
   code: { suffix: '_code', needsMathJax: false, run: { docx: revertDocx,  odt: revertOdt  } },
 };
 
-export function ConvertDoc({ mjReady, font, onStatus }) {
+export function ConvertDoc({ mjReady, font, onStatus, onEditDoc, editBusy }) {
   const { t } = useLanguage();
   const inputRef   = useRef(null);
   const pendingDir = useRef('svg');            // direction the fallback <input> is serving
@@ -102,6 +102,10 @@ export function ConvertDoc({ mjReady, font, onStatus }) {
         <button className="act-btn" onClick={() => start('code')} disabled={disabled('code')}>
           <Icon name="file-code" />
           {t.convertToCodeButton}
+        </button>
+        <button className="act-btn" onClick={onEditDoc} disabled={busy || editBusy} title={t.docEditButtonTitle}>
+          <Icon name="pencil" />
+          {t.docEditButton}
         </button>
         {pending && (
           <button className="act-btn" onClick={() => deliver(pending)} disabled={busy}>

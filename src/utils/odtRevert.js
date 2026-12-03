@@ -15,7 +15,7 @@ const MANIFEST = 'META-INF/manifest.xml';
 
 // 'Pictures/eq-1.svg', './Pictures/eq-1.svg' and '/Pictures/eq-1.svg' all name
 // the same package entry.
-const partPath = href => String(href).replace(/^\.?\//, '');
+export const partPath = href => String(href).replace(/^\.?\//, '');
 
 const isAttached = node => {
   for (let n = node; n; n = n.parentNode) if (n.nodeType === 9) return true;
@@ -24,7 +24,7 @@ const isAttached = node => {
 
 // An image is either a reference into Pictures/ or, after some round trips
 // through LibreOffice, base64 sitting inline in the document.
-async function imageBytes(zip, image) {
+export async function imageBytes(zip, image) {
   const href = image.getAttributeNS(ODF.xlink, 'href');
   if (href) {
     const entry = zip.file(partPath(href));
@@ -40,7 +40,7 @@ async function imageBytes(zip, image) {
 
 // Every Pictures/ entry still referenced once the frames are gone. Page styles
 // live in styles.xml and can hold images of their own, so both parts are read.
-function liveHrefs(docs) {
+export function liveHrefs(docs) {
   const used = new Set();
   for (const doc of docs) {
     if (!doc) continue;

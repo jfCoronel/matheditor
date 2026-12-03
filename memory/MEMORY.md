@@ -6,4 +6,5 @@
 - [Dónde se guarda el documento convertido](doc-output-location.md) — junto al original, `*_svg` / `*_code`, y por qué hace falta la File System Access API
 - [Cómo probar](como-probar-sin-tests.md) — Vitest + jsdom para documentos y metadatos, Chrome headless + vite para MathJax
 - [Pegar desde el portapapeles](portapapeles-pegado.md) — por qué hay dos botones de copiar y cómo lee el tamaño Word, Pages y LibreOffice
-- [Ideas para el futuro](ideas-futuras.md) — importar ecuaciones nativas de Word y lo que queda de la lista de mejoras
+- [Ideas para el futuro](ideas-futuras.md) — importar ecuaciones nativas de Word, visor del documento para elegir la ecuación, mejoras pendientes
+- [Editar ecuaciones dentro de un documento](doc-edicion.md) — guardar sobre el original, identificación por posición, imágenes compartidas, Word abierto

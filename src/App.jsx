@@ -7,11 +7,14 @@ import { Preview } from './components/Preview';
 import { DropZone } from './components/DropZone';
 import { ConvertDoc } from './components/ConvertDoc';
 import { SvgPicker } from './components/SvgPicker';
+import { DocEditBar } from './components/DocEditBar';
 import { EXAMPLES } from './data/examples';
 import { buildExportSvg, applyPtDimensions, injectFilenameInSvg, equationPng, DEFAULT_COLOR } from './utils/svgUtils';
 import { extractSvgsFromDoc, readImageFile, isSvgFile, isPngFile, DOC_EXTENSIONS } from './utils/docUtils';
 import { copyEquationSvg, copyEquationPng, copyEquationMathml } from './utils/clipboard';
 import { useMathJax } from './hooks/useMathJax';
+import { useDocSession } from './hooks/useDocSession';
+import { geometry } from './utils/mathRender';
 import { useLanguage } from './i18n/LanguageContext';
 
 export default function App() {
@@ -53,6 +56,10 @@ export default function App() {
   const lastSvgElRef       = useRef(null);
   const colorRef           = useRef(DEFAULT_COLOR);
   const displayRef         = useRef(true);
+  const docFlushRef        = useRef(null);   // espera a que la sesión de documento esté guardada
+  // SVG exportable y su código en el momento de calcularlos, sin esperar al render:
+  // al guardar en un documento justo después de componer, el estado aún no está al día
+  const exportRef          = useRef({ svg: '', latex: '' });
 
   // Lo que buildExportSvg necesita además de la fórmula, leído siempre de los refs
   const exportSvg = (svgEl, formula, pt = fontSizeRef.current) => buildExportSvg(
@@ -73,6 +80,7 @@ export default function App() {
     if (!trimmed) {
       setPreviewSvgHtml('');
       setPreviewError('');
+      exportRef.current = { svg: '', latex: '' };
       setCurrentSvgString('');
       setCurrentLatex('');
       setStatus('');
@@ -105,8 +113,9 @@ export default function App() {
       if (!svgEl) throw new Error(t.noSvgGenerated);
 
       lastSvgElRef.current = svgEl;
+      exportRef.current = { svg: exportSvg(svgEl, trimmed, pt), latex: trimmed };
       setCurrentLatex(trimmed);
-      setCurrentSvgString(exportSvg(svgEl, trimmed, pt));
+      setCurrentSvgString(exportRef.current.svg);
 
       const preview = svgEl.cloneNode(true);
       applyPtDimensions(preview, pt);
@@ -121,6 +130,7 @@ export default function App() {
       if (renderIdRef.current !== myId) return;
       setPreviewSvgHtml('');
       setPreviewError(e.message);
+      exportRef.current = { svg: '', latex: '' };
       setCurrentSvgString('');
       setStatus(e.message, 'err');
     }
@@ -168,7 +178,7 @@ export default function App() {
   }, [mjReady, renderLatex]);
 
   // okMessage: mensaje que mostrar cuando la página vuelva a cargar con la nueva fuente
-  const handleFontChange = useCallback((newFont, okMessage = null) => {
+  const handleFontChange = useCallback(async (newFont, okMessage = null) => {
     if (latexInputRef.current.trim()) {
       localStorage.setItem('mj-restore', JSON.stringify({
         formula: latexInputRef.current,
@@ -182,6 +192,7 @@ export default function App() {
     }
     localStorage.setItem('mj-font', newFont);
     setFont(newFont);
+    await docFlushRef.current?.();   // que la edición de un documento se pueda reanudar
     window.location.reload();
   }, []);
 
@@ -195,7 +206,8 @@ export default function App() {
     equationNameRef.current = name;
     setEquationName(name);
     if (lastSvgElRef.current && currentLatex) {
-      setCurrentSvgString(exportSvg(lastSvgElRef.current, currentLatex));
+      exportRef.current = { svg: exportSvg(lastSvgElRef.current, currentLatex), latex: currentLatex };
+      setCurrentSvgString(exportRef.current.svg);
     }
   }, [currentLatex]);
 
@@ -218,6 +230,7 @@ export default function App() {
     setLatexInput('');
     setPreviewSvgHtml('');
     setPreviewError('');
+    exportRef.current = { svg: '', latex: '' };
     setCurrentSvgString('');
     setCurrentLatex('');
     setStatus('');
@@ -341,9 +354,101 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // Ecuación actual tal como se escribe en un documento al editarlo
+  const buildDocEquation = useCallback(async () => {
+    const { svg, latex } = exportRef.current;
+    if (!svg || !lastSvgElRef.current) return null;
+    const png = await equationPng(svg, latex);
+    return {
+      svg,
+      png: new Uint8Array(await png.arrayBuffer()),
+      ...geometry(lastSvgElRef.current.getAttribute('viewBox'), fontSizeRef.current),
+      source: latex,
+      name: equationNameRef.current,
+    };
+  }, []);
+
+  const showDocPicker = useCallback(items => setSvgPicker(items.map(i => ({ ...i, docEdit: true }))), []);
+  const doc = useDocSession({ t, setStatus, showPicker: showDocPicker, buildEquation: buildDocEquation });
+  docFlushRef.current = doc.flush;
+
+  // ¿Tiene la ecuación del editor cambios que no están en el documento? Se compara
+  // con los metadatos de la ecuación tal como está guardada en él.
+  const docDirty = () => {
+    const s = doc.current();
+    const p = s?.equations.find(e => e.index === s.index)?.parsed;
+    if (!p) return false;
+    return latexInputRef.current.trim() !== p.formula.trim()
+      || inputModeRef.current   !== p.mode
+      || fontSizeRef.current    !== (p.fontSize ?? 12)
+      || colorRef.current       !== (p.color ?? DEFAULT_COLOR)
+      || displayRef.current     !== (p.display ?? true)
+      || equationNameRef.current.trim() !== (p.name ?? '');
+  };
+
+  // Antes de dejar una ecuación (elegir otra o cerrar), sus cambios se guardan en
+  // el documento: si no, se perderían sin aviso. -> false si hay que quedarse.
+  const saveDocChanges = async () => {
+    clearTimeout(autoSaveRef.current);
+    if (!docDirty()) return true;
+    // Lo escrito en los últimos 450 ms aún no se ha compuesto: componerlo ya
+    if (latexInputRef.current.trim() !== exportRef.current.latex) await renderLatex(latexInputRef.current);
+    if (!exportRef.current.svg) return window.confirm(t.docDiscardInvalid);
+    return doc.apply();
+  };
+
+  const selectDocItem = async (item) => {
+    setSvgPicker([]);
+    if (doc.session?.index != null && item.index !== doc.session.index && !(await saveDocChanges())) return;
+    doc.select(item);      // antes de cargarla: puede recargar la página
+    loadPickerItem(item);
+  };
+
+  const closeDoc = async () => {
+    if (await saveDocChanges()) doc.close();
+  };
+
+  // Guardado automático: tras cada composición correcta que difiere del documento,
+  // se guarda a los 1,2 s si no ha habido otra entretanto (unos 2 s tras la última
+  // tecla, contando la espera de la vista previa). Varios guardados de la misma
+  // ecuación son un solo paso de «Deshacer».
+  const autoSaveRef = useRef(null);
+  useEffect(() => {
+    clearTimeout(autoSaveRef.current);
+    const s = doc.current();
+    if (!s || s.index == null || s.stale || !currentSvgString || !docDirty()) return;
+    autoSaveRef.current = setTimeout(function fire() {
+      if (doc.isBusy()) { autoSaveRef.current = setTimeout(fire, 500); return; }
+      // Lo escrito va por delante de la vista previa: su composición lo volverá a programar
+      if (latexInputRef.current.trim() !== exportRef.current.latex || !exportRef.current.svg) return;
+      if (docDirty()) doc.apply({ quiet: true });
+    }, 1200);
+    return () => clearTimeout(autoSaveRef.current);
+  }, [currentSvgString, doc.session?.index, doc.session?.equations, doc.session?.stale]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Deshacer: primero se guarda lo pendiente (es el último cambio), y después se carga
+  // en el editor la versión recuperada; si no, el guardado automático volvería a
+  // escribir lo que se acaba de deshacer.
+  const undoDoc = async () => {
+    if (!(await saveDocChanges())) return;
+    const s = await doc.undo();
+    const item = s?.equations.find(e => e.index === s.index);
+    if (item) loadPickerItem(item, t.docUndoneStep(s.name, s.history.length));
+  };
+
+  // Estado del guardado para la barra
+  const docSaveState = (() => {
+    const s = doc.session;
+    if (!s || s.index == null || s.stale) return null;
+    if (doc.busy) return 'saving';
+    if (previewError) return 'error';
+    if (docDirty()) return 'saving';            // se guardará en un momento
+    return s.modified.includes(s.index) ? 'saved' : null;
+  })();
+
   // Loads an equation read from an SVG or a PNG (result of parseSvgForLatex or
   // parsePngForLatex; null when the file had no metadata).
-  const loadEquation = useCallback((result, name) => {
+  const loadEquation = useCallback((result, name, okMessage = null) => {
     if (result) {
       const { formula, mode, fontSize: svgFontSize, fontFamily: svgFontFamily, fileName, name: eqName,
               color: svgColor, display: svgDisplay } = result;
@@ -362,7 +467,7 @@ export default function App() {
       const targetFontSize   = (svgFontSize   != null && svgFontSize > 0) ? svgFontSize   : 12;
       const targetFontFamily = svgFontFamily ?? '';
 
-      const recovered = t.formulaRecovered(formula.substring(0, 60) + (formula.length > 60 ? '…' : ''));
+      const recovered = okMessage ?? t.formulaRecovered(formula.substring(0, 60) + (formula.length > 60 ? '…' : ''));
 
       // If the target font differs from the loaded one, trigger a page reload.
       // Set refs first so handleFontChange saves the correct restore payload.
@@ -389,7 +494,7 @@ export default function App() {
     }
   }, [renderLatex, setStatus, t, handleFontChange]);
 
-  const loadPickerItem = useCallback(item => loadEquation(item.parsed, item.name), [loadEquation]);
+  const loadPickerItem = useCallback((item, okMessage) => loadEquation(item.parsed, item.name, okMessage), [loadEquation]);
 
   const handleLoadFile = useCallback(async (file) => {
     if (!file) return;
@@ -513,17 +618,24 @@ export default function App() {
           {status.message}
         </div>
 
+        <DocEditBar doc={doc} onClose={closeDoc} onUndo={undoDoc} saveState={docSaveState} />
+
         {svgPicker.length > 0 && (
           <SvgPicker
             items={svgPicker}
-            onSelect={(item) => { loadPickerItem(item); setSvgPicker([]); }}
+            onSelect={(item) => {
+              if (item.docEdit) { selectDocItem(item); return; }
+              loadPickerItem(item);
+              setSvgPicker([]);
+            }}
             onClose={() => setSvgPicker([])}
           />
         )}
 
         <DropZone onFiles={handleLoadFiles} />
 
-        <ConvertDoc mjReady={mjReady} font={font} onStatus={setStatus} />
+        <ConvertDoc mjReady={mjReady} font={font} onStatus={setStatus}
+                    onEditDoc={doc.open} editBusy={doc.busy} />
       </main>
       <Footer />
     </>

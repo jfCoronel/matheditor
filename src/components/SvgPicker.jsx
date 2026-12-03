@@ -22,6 +22,8 @@ function PickerItem({ svg, onSelect }) {
           <span className="svg-picker-name">
             {svg.eqName ?? svg.displayName ?? svg.name}
             {svg.sourceName && <span className="svg-picker-source"> {t.fromSource} {svg.sourceName}</span>}
+            {svg.editing  && <span className="svg-picker-badge editing">{t.docBadgeEditing}</span>}
+            {svg.modified && <span className="svg-picker-badge modified">{t.docBadgeModified}</span>}
           </span>
           {svg.latex
             ? <span className="svg-picker-latex">{svg.latex.length > 60 ? svg.latex.substring(0, 60) + '…' : svg.latex}</span>
