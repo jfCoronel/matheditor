@@ -29,6 +29,12 @@ LibreOffice).
 - El SVG que se pega se prepara con `svgForPasting` (sin `<use>`, color explícito,
   tamaño sin unidades).
 
+- Arrastrar la vista previa como archivo (`dataTransfer.setData('DownloadURL', …)`)
+  tampoco sirve (probado en diciembre de 2026): Chrome en macOS lo ofrece como
+  promesa de archivo, y Word («No se puede colocar en esta ubicación») y LibreOffice
+  no la aceptan. Para un SVG vectorial en Word solo queda descargar el archivo e
+  insertarlo o arrastrarlo desde el Finder.
+
 **Why:** cada intento de «un solo botón para todo» costó una ronda de pruebas
 manuales; esto evita repetirlas.
 
