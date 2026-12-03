@@ -22,7 +22,9 @@ funciona sin conexión una vez cargada.
   documento (`.docx`, `.odt`, `.pptx`, `.odp`…) se extraen sus ecuaciones, en SVG o en
   PNG, y se cargan en el editor.
 - **Convierte documentos enteros** (`.docx` y `.odt`): sustituye cada `$$…$$` (LaTeX) y
-  `$$$…$$$` (AsciiMath) por su imagen SVG en el mismo sitio, y también al revés.
+  `$$$…$$$` (AsciiMath) por su imagen SVG en el mismo sitio, y también al revés: las
+  imágenes SVG o PNG del editor (las pegadas con Copiar → PNG, por ejemplo) vuelven a
+  ser código.
   El resultado se guarda junto al original como `*_svg` o `*_code`.
 - **Escritura a mano**: se dibuja la ecuación y Gemini la convierte en código. Usa la
   API key de Gemini del propio usuario, que se guarda solo en su navegador.

@@ -1,26 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import JSZip from 'jszip';
 import { extractSvgsFromDoc } from './docUtils';
+import { pngWith } from './testHelpers';
 
 const b64url = obj => Buffer.from(JSON.stringify(obj)).toString('base64url');
 const svgWith = meta => `<svg xmlns="http://www.w3.org/2000/svg" id="lxs2-${b64url(meta)}" width="1pt" height="1pt"/>`;
-
-// PNG con bloques tEXt hechos a mano (el lector no comprueba el CRC); el Blob de
-// jsdom no tiene arrayBuffer() y no se pueden usar las funciones de svgUtils.
-function pngWith(texts) {
-  const enc = new TextEncoder();
-  const chunk = (type, data) => {
-    const out = new Uint8Array(12 + data.length);
-    new DataView(out.buffer).setUint32(0, data.length);
-    out.set(enc.encode(type), 4);
-    out.set(data, 8);
-    return out;
-  };
-  const parts = [Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', new Uint8Array(13))];
-  for (const [k, v] of Object.entries(texts)) parts.push(chunk('tEXt', enc.encode(`${k}\0${v}`)));
-  parts.push(chunk('IEND', new Uint8Array(0)));
-  return Uint8Array.from(parts.flatMap(p => [...p]));
-}
 
 async function docx(files) {
   const zip = new JSZip();

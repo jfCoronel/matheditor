@@ -1,10 +1,11 @@
 // The way back for Writer documents: every equation frame becomes the $$…$$ /
 // $$$…$$$ source it was generated from. Same contract and same reasoning as
-// docxRevert — the embedded SVG is the only record of what the equation says.
+// docxRevert — the embedded SVG, or the PNG pasted with «Copiar → PNG», is the
+// only record of what the equation says.
 
 import JSZip from 'jszip';
 import { wrapFormula } from './docxMath';
-import { parseSvgForLatex } from './svgLoader';
+import { parseImageForLatex } from './svgLoader';
 import { ODF, textNodes } from './odtInject';
 import { parseXml, serialize, findAll } from './xmlUtils';
 
@@ -23,17 +24,17 @@ const isAttached = node => {
 
 // An image is either a reference into Pictures/ or, after some round trips
 // through LibreOffice, base64 sitting inline in the document.
-async function imageSvg(zip, image) {
+async function imageBytes(zip, image) {
   const href = image.getAttributeNS(ODF.xlink, 'href');
   if (href) {
     const entry = zip.file(partPath(href));
-    return entry ? { svg: await entry.async('string'), path: partPath(href) } : null;
+    return entry ? { bytes: await entry.async('uint8array'), path: partPath(href) } : null;
   }
   const data = findAll(image, ODF.office, 'binary-data')[0];
   if (!data) return null;
   try {
     const bytes = Uint8Array.from(atob(data.textContent.replace(/\s+/g, '')), c => c.charCodeAt(0));
-    return { svg: new TextDecoder().decode(bytes), path: null };
+    return { bytes, path: null };
   } catch { return null; }
 }
 
@@ -79,12 +80,12 @@ export async function revertOdt(file, { onProgress, outputType = 'blob' } = {}) 
     // A frame nested inside one already replaced is no longer in the document.
     if (!isAttached(c.frame)) continue;
 
-    const found = await imageSvg(zip, c.image);
+    const found = await imageBytes(zip, c.image);
     if (!found) { results.push({ ok: false, reason: 'missing' }); continue; }
 
-    let meta = null;
-    try { meta = parseSvgForLatex(found.svg); } catch { /* no es de las nuestras */ }
-    if (!meta?.formula) { results.push({ ok: false, reason: 'no-metadata' }); continue; }
+    const { meta, raster } = parseImageForLatex(found.bytes);
+    // Una foto o cualquier otro mapa de bits no es una ecuación omitida
+    if (!meta?.formula) { if (!raster) results.push({ ok: false, reason: 'no-metadata' }); continue; }
 
     const parent = c.frame.parentNode;
     for (const n of textNodes(wrapFormula(meta.formula, meta.mode), doc)) parent.insertBefore(n, c.frame);

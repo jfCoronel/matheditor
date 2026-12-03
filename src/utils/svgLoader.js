@@ -143,3 +143,19 @@ export function parsePngForLatex(bytes) {
     fileName: null, name: null, color: null, display: null,
   };
 }
+
+const isPng = bytes => PNG_SIGNATURE.every((b, i) => bytes[i] === b);
+
+/**
+ * Metadata of an equation image whatever its format: a PNG by its signature,
+ * anything else read as SVG text. -> { meta, raster }, meta null when there is
+ * none; raster says it was a PNG (or another bitmap), which documents are full of.
+ */
+export function parseImageForLatex(bytes) {
+  if (isPng(bytes)) return { meta: parsePngForLatex(bytes), raster: true };
+  const head = new TextDecoder().decode(bytes.subarray(0, 512));
+  if (!/<svg\b|<\?xml/.test(head)) return { meta: null, raster: true };   // JPEG, GIF, EMF…
+  let meta = null;
+  try { meta = parseSvgForLatex(new TextDecoder().decode(bytes)); } catch { /* not one of ours */ }
+  return { meta, raster: false };
+}

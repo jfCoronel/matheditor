@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import { Icon } from './Icon';
+import { ColorPicker } from './ColorPicker';
 
 function mjFonts(t) {
   return [
@@ -132,30 +133,6 @@ function DisplaySelector({ display, onDisplayChange }) {
   );
 }
 
-// El color se aplica al soltar el selector (onBlur/change nativo), no en cada
-// movimiento: cada cambio vuelve a componer la ecuación con MathJax.
-function ColorInput({ color, onColorChange }) {
-  const { t } = useLanguage();
-  const [draft, setDraft] = useState(color);
-  useEffect(() => setDraft(color), [color]);
-  const ref = useRef(null);
-
-  useEffect(() => {
-    const el = ref.current;
-    const commit = () => onColorChange(el.value);
-    el.addEventListener('change', commit);
-    return () => el.removeEventListener('change', commit);
-  }, [onColorChange]);
-
-  return (
-    <label className="font-size-control" title={t.colorTitle}>
-      <span>{t.colorLabel}</span>
-      <input ref={ref} type="color" className="color-input" value={draft}
-             onChange={e => setDraft(e.target.value)} />
-    </label>
-  );
-}
-
 export function ActionButtons({
   onDownloadSvg, onDownloadPng, onCopySvg, onCopyPng, onCopyMathml, canExport,
   fontSize, onFontSizeChange, font, onFontChange, color, onColorChange, display, onDisplayChange,
@@ -177,7 +154,7 @@ export function ActionButtons({
         ]} />
       <span className="actions-spacer" />
       <DisplaySelector display={display} onDisplayChange={onDisplayChange} />
-      <ColorInput color={color} onColorChange={onColorChange} />
+      <ColorPicker color={color} onColorChange={onColorChange} />
       <FontSelector font={font} onFontChange={onFontChange} />
       <FontSizeInput fontSize={fontSize} onFontSizeChange={onFontSizeChange} />
     </div>

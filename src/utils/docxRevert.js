@@ -1,15 +1,16 @@
 // The way back: every equation image in a .docx becomes the $$…$$ / $$$…$$$
 // source it was generated from.
 //
-// The SVG itself is the only source of truth. convertDocx deletes the original
+// The image itself is the only source of truth. convertDocx deletes the original
 // text, so what an equation says lives exclusively in the metadata carried by the
 // embedded SVG — `<metadata>` when the file has not been through Word, and the
 // `lxs2-` root id when it has (Word strips the metadata block but keeps the id).
-// An image whose SVG says nothing is left exactly where it is.
+// A PNG pasted with «Copiar → PNG» carries the same id in a tEXt chunk, and Word
+// keeps it. An image that says nothing is left exactly where it is.
 
 import JSZip from 'jszip';
 import { wrapFormula } from './docxMath';
-import { parseSvgForLatex } from './svgLoader';
+import { parseImageForLatex } from './svgLoader';
 import { NS } from './ooxml';
 import { parseXml, serialize, findAll } from './xmlUtils';
 
@@ -40,17 +41,14 @@ const ancestorRun = el => {
   return null;
 };
 
-// The equation is drawn from <asvg:svgBlip>; the <a:blip> around it points at the
-// raster fallback. Both relationships die with the run.
+// An SVG equation is drawn from <asvg:svgBlip>, and the <a:blip> around it points
+// at the raster fallback; a pasted PNG has only the <a:blip>. The image to read
+// is the SVG when there is one. Both relationships die with the run.
 function blipRefs(drawing) {
-  const svgBlip = findAll(drawing, NS.asvg, 'svgBlip')[0];
-  if (!svgBlip) return null;
-  const svgRid = svgBlip.getAttributeNS(NS.r, 'embed');
-  if (!svgRid) return null;
-
-  const blip   = findAll(drawing, NS.a, 'blip')[0];
-  const pngRid = blip?.getAttributeNS(NS.r, 'embed') ?? null;
-  return { svgRid, pngRid };
+  const svgRid = findAll(drawing, NS.asvg, 'svgBlip')[0]?.getAttributeNS(NS.r, 'embed') || null;
+  const pngRid = findAll(drawing, NS.a, 'blip')[0]?.getAttributeNS(NS.r, 'embed') || null;
+  const imageRid = svgRid ?? pngRid;
+  return imageRid ? { imageRid, svgRid, pngRid } : null;
 }
 
 function textRun(doc, text) {
@@ -100,13 +98,13 @@ export async function revertDocx(file, { onProgress, outputType = 'blob' } = {})
     const refs = blipRefs(drawing);
     const run  = refs && ancestorRun(drawing);
     if (!run) continue;
-    const target = rels.get(refs.svgRid);
+    const target = rels.get(refs.imageRid);
     if (!target) continue;
     candidates.push({ run, path: partPath(target), ...refs });
   }
   if (!candidates.length) return { blob: null, results: [], restored: 0, skipped: 0 };
 
-  // 2. Read each SVG and put the expression back in the run's place.
+  // 2. Read each image and put the expression back in the run's place.
   const results = [];
   const dropped = [];
   let done = 0;
@@ -118,9 +116,9 @@ export async function revertDocx(file, { onProgress, outputType = 'blob' } = {})
     const entry = zip.file(c.path);
     if (!entry) { results.push({ ok: false, reason: 'missing' }); continue; }
 
-    let meta = null;
-    try { meta = parseSvgForLatex(await entry.async('string')); } catch { /* not one of ours */ }
-    if (!meta?.formula) { results.push({ ok: false, reason: 'no-metadata' }); continue; }
+    const { meta, raster } = parseImageForLatex(await entry.async('uint8array'));
+    // A photo or any other bitmap is not a skipped equation: it is just not one
+    if (!meta?.formula) { if (!raster) results.push({ ok: false, reason: 'no-metadata' }); continue; }
 
     c.run.parentNode.replaceChild(textRun(doc, wrapFormula(meta.formula, meta.mode)), c.run);
     dropped.push(c);
