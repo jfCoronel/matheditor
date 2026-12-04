@@ -16,7 +16,12 @@
     (function () {
       var font = localStorage.getItem('mj-font') || '';
       window.MathJax = {
-        loader: { load: ['input/tex', 'input/asciimath', 'output/svg'] },
+        // MathJax y sus fuentes se sirven desde la propia web (build/mathjax.js),
+        // para que funcione sin conexión
+        loader: {
+          load: ['input/tex', 'input/asciimath', 'output/svg'],
+          paths: { mathjax: '/mathjax', fonts: '/mathjax/fonts' },
+        },
         tex: {
           inlineMath:  [['$', '$']],
           displayMath: [['$$', '$$']],
@@ -35,7 +40,7 @@
       if (font) window.MathJax.output = { font: font };
     })();
   </script>
-  <script src="https://cdn.jsdelivr.net/npm/mathjax@4.1.2/startup.js" id="MathJax-script" async></script>
+  <script src="/mathjax/startup.js" id="MathJax-script" async></script>
 </head>
  
 <body>

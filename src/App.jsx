@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import InstallPrompt from './components/InstallPrompt';
@@ -14,6 +14,7 @@ import { buildExportSvg, applyPtDimensions, injectFilenameInSvg, equationPng, DE
 import { extractSvgsFromDoc, readImageFile, isSvgFile, isPngFile, DOC_EXTENSIONS } from './utils/docUtils';
 import { copyEquationSvg, copyEquationPng, copyEquationMathml } from './utils/clipboard';
 import { useMathJax } from './hooks/useMathJax';
+import { keepFontOffline } from './utils/offlineFonts';
 import { useDocSession } from './hooks/useDocSession';
 import { geometry } from './utils/mathRender';
 import { useLanguage } from './i18n/LanguageContext';
@@ -27,7 +28,16 @@ export default function App() {
   const [previewError,     setPreviewError]    = useState('');
   const [status,           setStatusState]     = useState({ message: '', type: '' });
   const [svgPicker,        setSvgPicker]       = useState([]);
-  const [docViewer,        setDocViewer]       = useState(true);   // false si el documento no se pudo pintar: se elige en la lista
+  const [viewerFailed,     setViewerFailed]    = useState(null);   // drawn del documento que el visor no pudo pintar: se elige en la lista
+  const [layout,           setLayout]          = useState(() => {
+    try { return localStorage.getItem('layout') === 'vertical' ? 'vertical' : 'horizontal'; } catch { return 'horizontal'; }
+  });
+  const toggleLayout = () => setLayout(l => {
+    const next = l === 'horizontal' ? 'vertical' : 'horizontal';
+    try { localStorage.setItem('layout', next); } catch { /* sin almacenamiento */ }
+    return next;
+  });
+  const [focusRequest,     setFocusRequest]    = useState(0);      // al cambiar, el cursor va al campo Fuente
   const [fontSize,         setFontSize]        = useState(12);
   const [inputMode,        setInputMode]       = useState('tex');
   const [equationName,     setEquationName]    = useState('');
@@ -178,6 +188,11 @@ export default function App() {
       renderLatex(src, undefined, okMessage);
     }
   }, [mjReady, renderLatex]);
+
+  // La fuente elegida, también sin conexión (la de por defecto ya viene guardada)
+  useEffect(() => {
+    if (mjReady && font) keepFontOffline(font);
+  }, [mjReady, font]);
 
   // okMessage: mensaje que mostrar cuando la página vuelva a cargar con la nueva fuente
   const handleFontChange = useCallback(async (newFont, okMessage = null) => {
@@ -370,8 +385,7 @@ export default function App() {
     };
   }, []);
 
-  const showDocPicker = useCallback(items => setSvgPicker(items.map(i => ({ ...i, docEdit: true }))), []);
-  const doc = useDocSession({ t, setStatus, showPicker: showDocPicker, buildEquation: buildDocEquation });
+  const doc = useDocSession({ t, setStatus, buildEquation: buildDocEquation });
   docFlushRef.current = doc.flush;
 
   // ¿Tiene la ecuación del editor cambios que no están en el documento? Se compara
@@ -399,21 +413,21 @@ export default function App() {
     return doc.apply();
   };
 
+  // Elegir una ecuación del documento: se carga en el editor y el cursor queda en el
+  // campo Fuente, listo para escribir. La que ya se está editando no se vuelve a
+  // cargar (se perdería lo escrito que aún no se ha guardado).
   const selectDocItem = async (item) => {
-    setSvgPicker([]);
-    if (doc.session?.index != null && item.index !== doc.session.index && !(await saveDocChanges())) return;
-    doc.select(item);      // antes de cargarla: puede recargar la página
-    loadPickerItem(item);
+    if (item.index !== doc.session?.index) {
+      if (doc.session?.index != null && !(await saveDocChanges())) return;
+      doc.select(item);      // antes de cargarla: puede recargar la página
+      loadPickerItem(item);
+    }
+    setFocusRequest(n => n + 1);
   };
 
   const closeDoc = async () => {
     if (await saveDocChanges()) doc.close();
   };
-
-  // Sin documento abierto no queda nada que elegir en él (el visor o la lista)
-  useEffect(() => {
-    if (!doc.session) setSvgPicker(items => (items[0]?.docEdit ? [] : items));
-  }, [doc.session]);
 
   // Guardado automático: tras cada composición correcta que difiere del documento,
   // se guarda a los 1,2 s si no ha habido otra entretanto (unos 2 s tras la última
@@ -443,9 +457,13 @@ export default function App() {
     if (item) loadPickerItem(item, t.docUndoneStep(s.name, s.history.length));
   };
 
-  // En .docx y .odt la ecuación se elige en el documento; la lista queda para el resto
-  // y por si el visor falla
-  const showViewer = docViewer && svgPicker.length > 0 && svgPicker[0].docEdit && VIEWER_KINDS.has(doc.session?.kind);
+  // Con un documento abierto, sus ecuaciones están siempre a la vista: en el propio
+  // documento (.docx y .odt) o en una lista (el resto, o si el visor falla)
+  const docItems = useMemo(() => {
+    const s = doc.session;
+    return s ? s.equations.map(e => ({ ...e, editing: e.index === s.index, modified: s.modified.includes(e.index) })) : [];
+  }, [doc.session?.equations, doc.session?.index, doc.session?.modified]); // eslint-disable-line react-hooks/exhaustive-deps
+  const showViewer = !!doc.session && VIEWER_KINDS.has(doc.session.kind) && viewerFailed !== doc.session.drawn;
 
   // Estado del guardado para la barra
   const docSaveState = (() => {
@@ -586,20 +604,12 @@ export default function App() {
 
   return (
     <>
-      <Header dark={dark} onToggleDark={toggleDark} />
+      <Header dark={dark} onToggleDark={toggleDark} layout={layout} onToggleLayout={toggleLayout} />
       <InstallPrompt />
       <main>
-        <div className="panels">
-          <LatexInput
-            value={latexInput}
-            onChange={v => { latexInputRef.current = v; setLatexInput(v); loadedFilenameRef.current = null; }}
-            onRender={renderLatex}
-            inputMode={inputMode}
-            onModeChange={handleModeChange}
-            dark={dark}
-            equationName={equationName}
-            onEquationNameChange={handleEquationNameChange}
-          />
+        {/* La imagen primero: a la izquierda en horizontal, arriba en vertical (así la
+            fuente queda junto al visor del documento) */}
+        <div className={`panels ${layout}`}>
           <Preview
             mjReady={mjReady}
             svgHtml={previewSvgHtml}
@@ -618,6 +628,17 @@ export default function App() {
             font={font}
             onFontChange={handleFontChange}
           />
+          <LatexInput
+            value={latexInput}
+            onChange={v => { latexInputRef.current = v; setLatexInput(v); loadedFilenameRef.current = null; }}
+            onRender={renderLatex}
+            inputMode={inputMode}
+            onModeChange={handleModeChange}
+            dark={dark}
+            equationName={equationName}
+            onEquationNameChange={handleEquationNameChange}
+            focusRequest={focusRequest}
+          />
         </div>
 
         <div
@@ -629,29 +650,28 @@ export default function App() {
           {status.message}
         </div>
 
-        <DocEditBar doc={doc} onClose={closeDoc} onUndo={undoDoc} saveState={docSaveState}
-                    onChoose={() => { setDocViewer(true); doc.choose(); }} />
+        <DocEditBar doc={doc} onClose={closeDoc} onUndo={undoDoc} saveState={docSaveState} />
 
         {showViewer && (
           <DocViewer
             name={doc.session.name}
             kind={doc.session.kind}
             bytes={doc.session.bytes}
-            items={svgPicker}
+            drawn={doc.session.drawn}
+            items={docItems}
             onSelect={selectDocItem}
-            onClose={() => setSvgPicker([])}
-            onShowList={() => setDocViewer(false)}
+            onFailed={() => { setViewerFailed(doc.session.drawn); setStatus(t.docViewerError, 'err'); }}
           />
         )}
 
-        {svgPicker.length > 0 && !showViewer && (
+        {doc.session && !showViewer && (
+          <SvgPicker items={docItems} onSelect={selectDocItem} />
+        )}
+
+        {svgPicker.length > 0 && (
           <SvgPicker
             items={svgPicker}
-            onSelect={(item) => {
-              if (item.docEdit) { selectDocItem(item); return; }
-              loadPickerItem(item);
-              setSvgPicker([]);
-            }}
+            onSelect={(item) => { loadPickerItem(item); setSvgPicker([]); }}
             onClose={() => setSvgPicker([])}
           />
         )}

@@ -68,9 +68,11 @@ export function SvgPicker({ items, onSelect, onClose }) {
           onChange={e => setQuery(e.target.value)}
           placeholder={t.searchPlaceholder}
         />
-        <button className="svg-picker-close" onClick={onClose} aria-label={t.close}>
-          <Icon name="x" />
-        </button>
+        {onClose && (
+          <button className="svg-picker-close" onClick={onClose} aria-label={t.close}>
+            <Icon name="x" />
+          </button>
+        )}
       </div>
       <div className="svg-picker-list">
         {filtered.map((svg, i) => (

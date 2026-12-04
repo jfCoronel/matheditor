@@ -1,6 +1,7 @@
 import { useLanguage } from '../i18n/LanguageContext';
+import { Icon } from './Icon';
 
-export function Header({ dark, onToggleDark }) {
+export function Header({ dark, onToggleDark, layout, onToggleLayout }) {
   const { t, lang, toggleLang } = useLanguage();
 
   return (
@@ -19,6 +20,14 @@ export function Header({ dark, onToggleDark }) {
         aria-label={t.switchLanguage}
       >
         {lang === 'es' ? 'EN' : 'ES'}
+      </button>
+      <button
+        className="theme-toggle layout-toggle"
+        onClick={onToggleLayout}
+        title={layout === 'horizontal' ? t.layoutToVertical : t.layoutToHorizontal}
+        aria-label={layout === 'horizontal' ? t.layoutToVertical : t.layoutToHorizontal}
+      >
+        <Icon name={layout === 'horizontal' ? 'layout-columns' : 'layout-rows'} />
       </button>
       <button
         className="theme-toggle"

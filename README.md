@@ -6,7 +6,8 @@ Keynote. El SVG guarda dentro el código de la ecuación, así que se puede volv
 y editar.
 
 Publicado en <https://matheditor.jfcoronel.org>. Es una PWA: se puede instalar y
-funciona sin conexión una vez cargada.
+funciona sin conexión una vez cargada, MathJax incluido (la fuente por defecto viene
+guardada; las demás se guardan al elegirlas con conexión).
 
 ## Qué hace
 
@@ -52,8 +53,10 @@ completa de los documentos de `ejemplos/` en los dos sentidos, con un render fal
 lugar de MathJax. El despliegue no publica si fallan. El renderizado con MathJax no se
 puede probar en jsdom: ver [memory/como-probar-sin-tests.md](memory/como-probar-sin-tests.md).
 
-MathJax se carga desde el CDN de jsDelivr (versión fijada en `index.html`); el resto
-va en el bundle.
+MathJax y sus fuentes se sirven desde la propia web, no desde un CDN: salen de los
+paquetes de npm (`mathjax` y `@mathjax/*`, versiones fijadas) y los copia al build
+[build/mathjax.js](build/mathjax.js), que también decide qué se guarda al instalar la
+app para que funcione sin conexión. El resto va en el bundle.
 
 ### Despliegue
 

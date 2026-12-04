@@ -1,7 +1,7 @@
 import {
   IconAlertTriangle, IconArrowBackUp, IconCheck, IconChevronUp, IconCode, IconCopy,
   IconDeviceFloppy, IconDownload, IconEraser, IconFileCode, IconFileSearch, IconFileTypeDocx,
-  IconFileUpload, IconListSearch, IconLoader, IconLoader2, IconMathFunction, IconPencil, IconPhoto,
+  IconFileUpload, IconLayoutColumns, IconLayoutRows, IconListNumbers, IconListSearch, IconLoader, IconLoader2, IconMathFunction, IconPencil, IconPhoto,
   IconSettings, IconSparkles, IconTrash, IconWriting, IconX,
 } from '@tabler/icons-react';
 
@@ -22,6 +22,9 @@ const ICONS = {
   'file-search':    IconFileSearch,
   'file-type-docx': IconFileTypeDocx,
   'file-upload':    IconFileUpload,
+  'layout-columns': IconLayoutColumns,
+  'layout-rows':    IconLayoutRows,
+  'list-numbers':   IconListNumbers,
   'list-search':    IconListSearch,
   'loader':         IconLoader,
   'loader-2':       IconLoader2,

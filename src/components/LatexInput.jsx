@@ -4,7 +4,7 @@ import CodeMirror from '@uiw/react-codemirror';
 import { StreamLanguage } from '@codemirror/language';
 import { stex } from '@codemirror/legacy-modes/mode/stex';
 import { autocompletion } from '@codemirror/autocomplete';
-import { keymap } from '@codemirror/view';
+import { keymap, EditorView } from '@codemirror/view';
 import { Prec } from '@codemirror/state';
 import { solarizedLightInit, solarizedDarkInit } from '@uiw/codemirror-theme-solarized';
 import { tags as t } from '@lezer/highlight';
@@ -20,7 +20,7 @@ const bracketStyle = { tag: t.bracket, color: '#CB4B16', fontWeight: '600' };
 const themeDark  = solarizedDarkInit ({ styles: [bracketStyle] });
 const themeLight = solarizedLightInit({ styles: [bracketStyle] });
 
-export function LatexInput({ value, onChange, onRender, inputMode, onModeChange, dark, equationName, onEquationNameChange }) {
+export function LatexInput({ value, onChange, onRender, inputMode, onModeChange, dark, equationName, onEquationNameChange, focusRequest }) {
   const { t, lang } = useLanguage();
   const debounceRef = useRef(null);
   const onRenderRef = useRef(onRender);
@@ -54,8 +54,24 @@ export function LatexInput({ value, onChange, onRender, inputMode, onModeChange,
   const cmViewRef = useRef(null);
   function focusEditor() { setTimeout(() => cmViewRef.current?.focus(), 0); }
 
+  // Al elegir una ecuación de un documento: el cursor al final del código, listo para
+  // editar (después del render, cuando el editor ya tiene el código nuevo)
+  useEffect(() => {
+    if (!focusRequest) return;
+    const timer = setTimeout(() => {
+      const view = cmViewRef.current;
+      if (!view) return;
+      view.dispatch({ selection: { anchor: view.state.doc.length } });
+      // El visor queda mucho más abajo: subir hasta el editor y la vista previa
+      (view.dom.closest('.panels') ?? view.dom).scrollIntoView({ behavior: 'smooth', block: 'start' });
+      view.focus();
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [focusRequest]);
+
   const latexExtensions = useMemo(() => [
     StreamLanguage.define(stex),
+    EditorView.lineWrapping,   // el código largo se parte en líneas, sin barra horizontal
     autocompletion({ override: [makeLatexCompletionSource(lang)] }),
     Prec.highest(keymap.of([{
       key: 'Ctrl-Enter', mac: 'Cmd-Enter',
@@ -65,6 +81,7 @@ export function LatexInput({ value, onChange, onRender, inputMode, onModeChange,
 
   const asciimathExtensions = useMemo(() => [
     asciimathLanguage,
+    EditorView.lineWrapping,
     autocompletion({ override: [makeAsciimathCompletionSource(lang)] }),
     Prec.highest(keymap.of([{
       key: 'Ctrl-Enter', mac: 'Cmd-Enter',

@@ -2,12 +2,14 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { readFileSync } from 'node:fs';
+import { mathjaxPlugin, precacheEntries } from './build/mathjax.js';
 
 const { version } = JSON.parse(readFileSync('./package.json', 'utf-8'));
 
-export default defineConfig({
+export default defineConfig(async () => ({
   plugins: [
     react(),
+    mathjaxPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.ico', 'favicon.svg', 'apple-touch-icon-180x180.png'],
@@ -29,18 +31,18 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+        // MathJax va aparte: solo se guarda de antemano lo necesario (build/mathjax.js)
+        globIgnores: ['mathjax/**'],
+        additionalManifestEntries: await precacheEntries(),
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         runtimeCaching: [
           {
-            // MathJax desde el CDN
-            urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/.*/i,
+            // El resto de MathJax (otras fuentes, alfabetos poco habituales), al usarlo
+            urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname.startsWith('/mathjax/'),
             handler: 'CacheFirst',
             options: {
-              cacheName: 'cdn-mathjax-icons',
-              expiration: {
-                maxEntries: 300,
-                maxAgeSeconds: 60 * 60 * 24 * 365,
-              },
-              cacheableResponse: { statuses: [0, 200] },
+              cacheName: 'mathjax',
+              expiration: { maxEntries: 1000, maxAgeSeconds: 60 * 60 * 24 * 365 },
             },
           },
         ],
@@ -56,4 +58,4 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.test.{js,jsx}'],
   },
-});
+}));

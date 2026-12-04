@@ -9,7 +9,7 @@ export const VIEWER_KINDS = new Set(['docx', 'odt']);
 
 const SAVE_ICON = { saving: 'loader-2', saved: 'check', error: 'alert-triangle' };
 
-export function DocEditBar({ doc, onClose, onUndo, saveState, onChoose }) {
+export function DocEditBar({ doc, onClose, onUndo, saveState }) {
   const { t } = useLanguage();
   const { session, resume, busy } = doc;
 
@@ -49,15 +49,6 @@ export function DocEditBar({ doc, onClose, onUndo, saveState, onChoose }) {
         <span className={`doc-save-state ${saveState}`} title={t.docAutoSaveTitle}>
           <Icon name={SAVE_ICON[saveState]} />{t.docSaveState[saveState]}
         </span>
-      )}
-      {VIEWER_KINDS.has(session.kind) ? (
-        <button className="act-btn" onClick={onChoose} disabled={busy} title={t.docShowDocTitle}>
-          <Icon name="file-search" />{t.docShowDoc}
-        </button>
-      ) : (
-        <button className="act-btn" onClick={onChoose} disabled={busy} title={t.docShowListTitle}>
-          <Icon name="list-search" />{t.docChooseOther}
-        </button>
       )}
       {session.history.length > 0 && (
         <button className="act-btn" onClick={onUndo} disabled={busy} title={t.docUndoTitle}>

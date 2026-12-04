@@ -45,12 +45,15 @@ async function changedOnDisk(s, file) {
  * «Reanudar» en lugar de seguir sin más.
  *
  *   buildEquation(): Promise<{ svg, png, widthPt, heightPt, depthPt, source, name } | null>
- *   showPicker(items): enseña la lista de ecuaciones del documento
  *
- * session = { handle, name, kind, bytes, lastModified, equations, index,
+ * session = { handle, name, kind, bytes, lastModified, equations, index, drawn,
  *             visit, history: [{ bytes, modified, visit }], modified: [índices], stale?, missing? }
+ *
+ * drawn cambia solo cuando el documento se lee de nuevo (abrir, recargar, cambio en
+ * Word): el visor lo redibuja entonces. Los guardados de la app no lo cambian, porque
+ * no mueven las ecuaciones de sitio, y el visor solo cambia la imagen de la editada.
  */
-export function useDocSession({ t, setStatus, showPicker, buildEquation }) {
+export function useDocSession({ t, setStatus, buildEquation }) {
   const [session, setSession]   = useState(null);
   const [resume,  setResume]    = useState(null);  // sesión guardada antes de recargar, pendiente de permiso
   const [busy,    setBusyState] = useState(false);
@@ -79,15 +82,6 @@ export function useDocSession({ t, setStatus, showPicker, buildEquation }) {
   // El ref se pone ya, sin esperar al render: la comprobación periódica lo lee
   const update = useCallback(s => { sessionRef.current = s; setSession(s); persist(s); }, [persist]);
 
-  // La lista con las marcas de cada ecuación: la que se edita y las ya actualizadas
-  const pick = useCallback((s, equations = s.equations) => {
-    showPicker(equations.map(e => ({
-      ...e,
-      editing:  e.index === s.index,
-      modified: s.modified.includes(e.index),
-    })));
-  }, [showPicker]);
-
   // Lee el archivo y su lista de ecuaciones
   async function load(handle) {
     const file  = await handle.getFile();
@@ -98,7 +92,7 @@ export function useDocSession({ t, setStatus, showPicker, buildEquation }) {
 
   const fresh = (handle, file, kind, bytes, equations, index = null) => ({
     handle, name: file.name, kind, bytes, lastModified: file.lastModified,
-    equations, index, visit: newVisit(), history: [], modified: [],
+    equations, index, drawn: newVisit(), visit: newVisit(), history: [], modified: [],
   });
 
   const open = useCallback(async () => {
@@ -113,24 +107,18 @@ export function useDocSession({ t, setStatus, showPicker, buildEquation }) {
       setResume(null);
       const s = fresh(picked.handle, file, kind, bytes, equations);
       update(s);
-      pick(s);
       setStatus(t.docEditChoose(file.name, equations.length), '');
     } catch (e) {
       setStatus(t.errorProcessingDoc(e.message), 'err');
     } finally {
       setBusy(false);
     }
-  }, [pick, setBusy, setStatus, t, update]);
+  }, [setBusy, setStatus, t, update]);
 
   const select = useCallback(item => {
     const s = sessionRef.current;
     if (s) update({ ...s, index: item.index, visit: newVisit() });
   }, [update]);
-
-  const choose = useCallback(() => {
-    const s = sessionRef.current;
-    if (s) pick(s);
-  }, [pick]);
 
   // Permiso de escritura (lo pide el navegador la primera vez, dentro del clic)
   async function writable(handle) {
@@ -220,7 +208,6 @@ export function useDocSession({ t, setStatus, showPicker, buildEquation }) {
     const index = findSameEquation(s.equations.find(e => e.index === s.index), equations);
     const next = { ...fresh(s.handle, file, s.kind, bytes, equations, index) };
     update(next);
-    if (index == null) pick(next);
     return index;
   }
 
@@ -238,7 +225,7 @@ export function useDocSession({ t, setStatus, showPicker, buildEquation }) {
     } finally {
       setBusy(false);
     }
-  }, [pick, setBusy, setStatus, t, update]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [setBusy, setStatus, t, update]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Al volver a la pestaña y cada pocos segundos mientras se ve, mirar si el
   // archivo ha cambiado fuera y, si es así, recargarlo solo.
@@ -268,7 +255,7 @@ export function useDocSession({ t, setStatus, showPicker, buildEquation }) {
     } finally {
       setBusy(false);
     }
-  }, [pick, setBusy, setStatus, t, update]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [setBusy, setStatus, t, update]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!session) return;
@@ -307,7 +294,6 @@ export function useDocSession({ t, setStatus, showPicker, buildEquation }) {
         ...(same && { history: saved.history ?? [], modified: saved.modified ?? [] }),
       };
       update(s);
-      if (index == null) pick(s);
       setStatus(t.docEditResumed(file.name), 'ok');
     } catch (e) {
       setResume(null);
@@ -316,11 +302,11 @@ export function useDocSession({ t, setStatus, showPicker, buildEquation }) {
     } finally {
       setBusy(false);
     }
-  }, [persist, pick, resume, setBusy, setStatus, t, update]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [persist, resume, setBusy, setStatus, t, update]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Para quien lee fuera de un render (el guardado automático): estado al momento
   const current = useCallback(() => sessionRef.current, []);
   const isBusy  = useCallback(() => busyRef.current, []);
 
-  return { session, resume, busy, open, select, choose, apply, undo, reload, close, doResume, flush, current, isBusy };
+  return { session, resume, busy, open, select, apply, undo, reload, close, doResume, flush, current, isBusy };
 }

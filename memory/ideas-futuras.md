@@ -39,6 +39,9 @@ la ecuación cambiada en lugar de todo el documento.
 
 ### Navegador de ecuaciones para documentos largos
 
+**Hecho** (diciembre de 2026): panel a la izquierda del visor, en documentos de
+varias páginas o con 6 ecuaciones o más.
+
 Pedido por el usuario (diciembre de 2026): junto al visor, un panel pequeño que
 liste las ecuaciones del documento; al pulsar una, el visor salta hasta ella (y la
 resalta). Se parecería al navegador de Word o Writer.
@@ -46,8 +49,8 @@ resalta). Se parecería al navegador de Word o Writer.
   imagen tiene la clase `mdx-eq-<index>`, así que saltar es un `scrollIntoView`.
 - Útil mostrar en cada entrada su página (la del visor) y su nombre o código.
 - Mostrarlo solo en documentos largos, con muchas ecuaciones o varias páginas.
-- ¿Pulsar en el navegador solo lleva a la ecuación, o también la elige para
-  editar? Lo primero parece mejor: elegir sigue siendo pulsar en el documento.
+- Decidido con el usuario: pulsar en el navegador **solo lleva** a la ecuación
+  (y la resalta); para editarla se sigue pulsando en el documento.
 
 Hoy la ecuación a editar se elige en una lista con buscador ([[doc-edicion]]). La
 idea es enseñar el documento tal como es y elegir la ecuación pulsándola en él,
@@ -76,10 +79,10 @@ ecuación por su código o su nombre; en el documento se ve dónde está y qué 
 
 Hechas en las versiones 0.8.x: dependencias del CDN, limpieza y README, tests,
 copiar al portapapeles y opciones de exportación. En la 0.9.0, la edición de
-ecuaciones dentro del documento ([[doc-edicion]]). Pendientes, por orden de
-impacto:
+ecuaciones dentro del documento ([[doc-edicion]]); en la 0.10.0, el visor. Después,
+MathJax servido desde la propia web y guardado para funcionar sin conexión
+(`build/mathjax.js`). Pendientes, por orden de impacto:
 
-- PWA sin conexión de verdad: guardar MathJax y sus fuentes en la caché.
 - Conversión de .pptx y .odp, no solo de .docx y .odt.
 - Macros `\newcommand` que se guarden entre sesiones.
 - Historial de ecuaciones.

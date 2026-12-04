@@ -48,7 +48,12 @@ cerrarlo en Word antes de editar (el aviso está en el tooltip).
 ## Visor del documento (empezado en diciembre de 2026, tras la 0.9.0)
 
 Decisión del usuario: en .docx y .odt la ecuación se elige pulsándola en el
-documento, y el visor **sustituye** a la lista. La lista se queda para los formatos
+documento, y el visor **sustituye** a la lista. Desde diciembre de 2026 (tras la
+0.10.0) el visor, o la lista en otros formatos, está **siempre a la vista** mientras
+el documento está abierto (sin botones «Mostrar documento/lista»): al pulsar una
+ecuación el cursor va al campo Fuente, y al guardar solo se cambia la imagen de esa
+ecuación en el visor (`drawn` en la sesión: el documento se redibuja entero solo
+cuando se vuelve a leer el archivo). Motivo: en documentos largos, redibujar tarda. La lista se queda para los formatos
 sin visor (.pptx, etc.) y como respaldo si el documento no se puede pintar.
 
 - .docx: `docx-preview` (versión fijada 0.4.1, cargada bajo demanda en su propio
