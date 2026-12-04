@@ -1,8 +1,9 @@
 import JSZip from 'jszip';
-import { planParagraph, assignNames } from './docxMath';
+import { planParagraph, createNamer } from './docxMath';
 import { parseSvgForLatex } from './svgLoader';
 import { NS, SVG_EXT_URI, DPI_EXT_URI, parseFragment, halfPointsToPt, ptToEmu } from './ooxml';
 import { escapeXml, parseXml, serialize, childrenNS, findAll } from './xmlUtils';
+import { AppError } from './appError';
 
 const XML_NS   = 'http://www.w3.org/XML/1998/namespace';
 const DOC_PART = 'word/document.xml';
@@ -191,12 +192,16 @@ function commentXml(id, text) {
  * A formula that fails is left in the document exactly as written and gets a Word
  * comment anchored to it carrying the error.
  */
-export async function convertDocx(file, { render, onProgress, outputType = 'blob' } = {}) {
+// errorComment(kind, error): texto del comentario que se deja junto a una expresión
+// que no se ha podido convertir (la interfaz lo da en su idioma)
+const defaultErrorComment = (kind, e) => `Error de ${kind}: ${e.message}`;
+
+export async function convertDocx(file, { render, onProgress, outputType = 'blob', errorComment = defaultErrorComment } = {}) {
   if (typeof render !== 'function') throw new Error('convertDocx necesita una función render');
 
   const zip = await JSZip.loadAsync(file);
   const docEntry = zip.file(DOC_PART);
-  if (!docEntry) throw new Error('El archivo no parece un .docx (falta word/document.xml)');
+  if (!docEntry) throw new AppError('not-docx');
 
   const doc        = parseXml(await docEntry.async('string'));
   const fallbackPt = await defaultFontSize(zip);
@@ -212,7 +217,7 @@ export async function convertDocx(file, { render, onProgress, outputType = 'blob
   const formulas = jobs.flatMap(j => j.plan.formulas);
   if (!formulas.length) return { blob: null, results: [], converted: 0, failed: 0 };
 
-  assignNames(formulas, await reservedNames(zip));
+  const namer = createNamer(formulas, await reservedNames(zip));
 
   // 2. Typeset. Failures are recorded, never thrown — the whole point is that a
   //    bad expression must not abort the other ninety-nine.
@@ -232,6 +237,7 @@ export async function convertDocx(file, { render, onProgress, outputType = 'blob
 
   for (const job of jobs) {
     for (const f of job.plan.formulas) {
+      f.name = namer.name(f);   // solo se queda con el número si se convierte
       const fontSize = fontSizeFor(job.runs[f.run], job.p, fallbackPt);
       onProgress?.({ done, total: formulas.length, name: f.name });
 
@@ -256,17 +262,19 @@ export async function convertDocx(file, { render, onProgress, outputType = 'blob
           pngRid, svgRid, widthPt: out.widthPt, heightPt: out.heightPt, positionHalfPt,
         }), doc);
 
+        namer.commit(f);
         results.push({ name: f.name, mode: f.mode, display: f.display, source: f.source, ok: true });
       } catch (e) {
         const id   = comments.length + 1;
         const kind = f.mode === 'asciimath' ? 'AsciiMath' : 'LaTeX';
-        comments.push({ id, text: `Error de ${kind}: ${e.message}` });
+        comments.push({ id, text: errorComment(kind, e) });
 
         const start = parseFragment(`<w:commentRangeStart w:id="${id}"/>`, doc);
         const end   = parseFragment(
           `<w:commentRangeEnd w:id="${id}"/><w:r><w:commentReference w:id="${id}"/></w:r>`, doc);
         f.nodes = [...start, makeRun(job.runs[f.run], f.raw, doc), ...end];
 
+        f.name = f.label ?? null;   // sin número: se ha quedado como texto
         results.push({ name: f.name, mode: f.mode, display: f.display, source: f.source,
                        ok: false, error: e.message });
       }

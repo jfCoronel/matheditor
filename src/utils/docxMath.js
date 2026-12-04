@@ -168,23 +168,44 @@ export function planParagraph(runTexts) {
   return { items, formulas: items.filter(i => i.type === 'formula') };
 }
 
-// Assigns the final name of every formula, in document order. A hand-written
+// Names the formulas, in document order, while they are typeset. A hand-written
 // label wins; the rest get the automatic 1..n counter, skipping any number
 // already claimed as a label so the two numbering schemes never collide.
 // `reserved` carries the names of equations converted in a previous pass, so
 // re-processing a document numbers the new ones from there without renaming
-// the existing ones. Mutates and returns the items it is given.
-export function assignNames(formulas, reserved = []) {
+// the existing ones.
+//
+// Only formulas that typeset consume a number (decided with the user): name(f)
+// offers the next free number, and commit(f) takes it once the formula has been
+// converted. A failed formula is left as text, so a number spent on it would show
+// up as a gap in the document's numbering.
+export function createNamer(formulas, reserved = []) {
   const taken = new Set([
     ...reserved,
     ...formulas.map(f => f.label).filter(Boolean),
   ]);
   let n = 0;
-  for (const f of formulas) {
-    if (f.label) { f.name = f.label; continue; }
-    do { n++; } while (taken.has(String(n)));
-    f.name = String(n);
-    taken.add(f.name);
-  }
+  let offered = null;
+  return {
+    name(f) {
+      if (f.label) return f.label;
+      if (offered == null) {
+        do { n++; } while (taken.has(String(n)));
+        offered = String(n);
+      }
+      return offered;
+    },
+    commit(f) {
+      if (f.label || offered == null) return;
+      taken.add(offered);
+      offered = null;
+    },
+  };
+}
+
+// Every formula named as if all of them typeset. Mutates and returns the items.
+export function assignNames(formulas, reserved = []) {
+  const namer = createNamer(formulas, reserved);
+  for (const f of formulas) { f.name = namer.name(f); namer.commit(f); }
   return formulas;
 }

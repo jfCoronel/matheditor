@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { pickDocument, HAS_FILE_PICKERS } from '../utils/docFile';
 import { docKind, listDocEquations, updateDocEquation, findSameEquation } from '../utils/docEdit';
 import { idbGet, idbSet, idbDel } from '../utils/idb';
+import { errorText } from '../utils/appError';
 
 const KEY = 'doc-session';
 const MAX_UNDO = 20;   // pasos de deshacer que se guardan (cada uno es una copia del documento)
@@ -109,7 +110,7 @@ export function useDocSession({ t, setStatus, buildEquation }) {
       update(s);
       setStatus(t.docEditChoose(file.name, equations.length), '');
     } catch (e) {
-      setStatus(t.errorProcessingDoc(e.message), 'err');
+      setStatus(t.errorProcessingDoc(errorText(e, t)), 'err');
     } finally {
       setBusy(false);
     }
@@ -174,7 +175,7 @@ export function useDocSession({ t, setStatus, buildEquation }) {
       if (saved && !quiet) setStatus(t.docEditUpdated(s.name), 'ok');
       return !!saved;
     } catch (e) {
-      setStatus(e.message === 'equation-gone' ? t.docEquationGone : t.docEditFailed(e.message), 'err');
+      setStatus(e.message === 'equation-gone' ? t.docEquationGone : t.docEditFailed(errorText(e, t)), 'err');
       return false;
     } finally {
       setBusy(false);
@@ -195,7 +196,7 @@ export function useDocSession({ t, setStatus, buildEquation }) {
       if (saved) setStatus(t.docUndoneStep(s.name, saved.history.length), 'ok');
       return saved || null;
     } catch (e) {
-      setStatus(t.docEditFailed(e.message), 'err');
+      setStatus(t.docEditFailed(errorText(e, t)), 'err');
       return null;
     } finally {
       setBusy(false);
@@ -221,7 +222,7 @@ export function useDocSession({ t, setStatus, buildEquation }) {
       const index = reloaded(s, file, bytes, equations);
       setStatus(index == null ? t.docEditReloaded(s.name, equations.length) : t.docReloadedKept(s.name), '');
     } catch (e) {
-      setStatus(t.errorProcessingDoc(e.message), 'err');
+      setStatus(t.errorProcessingDoc(errorText(e, t)), 'err');
     } finally {
       setBusy(false);
     }
@@ -298,7 +299,7 @@ export function useDocSession({ t, setStatus, buildEquation }) {
     } catch (e) {
       setResume(null);
       persist(null);
-      setStatus(t.errorProcessingDoc(e.message), 'err');
+      setStatus(t.errorProcessingDoc(errorText(e, t)), 'err');
     } finally {
       setBusy(false);
     }

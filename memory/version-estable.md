@@ -18,9 +18,12 @@ Entra en la 1.0:
    También hechos, a petición del usuario: visor siempre a la vista y disposición
    horizontal/vertical (botón en la cabecera).
 3. Decidir la numeración de las fórmulas que fallan en la conversión
-   ([[doc-batch-conversion]]).
-4. Traducir los mensajes de error escritos a mano.
-5. Actualizar dependencias; dividir el bundle; cambiar de fuente sin recargar.
+   ([[doc-batch-conversion]]). **Hecho**: no se llevan número.
+4. Traducir los mensajes de error escritos a mano. **Hecho**: códigos con
+   `AppError` y textos en `t.errors` (`src/utils/appError.js`).
+5. Cambiar de fuente sin recargar: **hecho** (`src/utils/mathjaxFont.js`: otra salida
+   SVG con la fuente nueva, como hace el menú de MathJax; si falla, recarga como
+   antes). Quedan: actualizar dependencias y dividir el bundle.
 6. El usuario prueba con sus documentos reales mientras tanto.
 
 Después de la 1.0: .pptx/.odp, macros, historial, ecuaciones nativas de Word.

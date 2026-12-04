@@ -1,7 +1,8 @@
 import JSZip from 'jszip';
-import { planParagraph, assignNames } from './docxMath';
+import { planParagraph, createNamer } from './docxMath';
 import { parseSvgForLatex } from './svgLoader';
 import { escapeXml, parseXml, serialize, findAll, makeFragmentParser } from './xmlUtils';
+import { AppError } from './appError';
 
 export const ODF = {
   office:   'urn:oasis:names:tc:opendocument:xmlns:office:1.0',
@@ -169,12 +170,16 @@ const safeName = name => String(name).replace(/[^A-Za-z0-9._-]/g, '_');
  * Same `render` contract as convertDocx. Writer reads SVG natively, so no raster
  * fallback is embedded — the png the renderer returns is simply not used.
  */
-export async function convertOdt(file, { render, onProgress, outputType = 'blob' } = {}) {
+// errorComment(kind, error): texto del comentario que se deja junto a una expresión
+// que no se ha podido convertir (la interfaz lo da en su idioma)
+const defaultErrorComment = (kind, e) => `Error de ${kind}: ${e.message}`;
+
+export async function convertOdt(file, { render, onProgress, outputType = 'blob', errorComment = defaultErrorComment } = {}) {
   if (typeof render !== 'function') throw new Error('convertOdt necesita una función render');
 
   const zip     = await JSZip.loadAsync(file);
   const content = zip.file(CONTENT);
-  if (!content) throw new Error('El archivo no parece un .odt (falta content.xml)');
+  if (!content) throw new AppError('not-odt');
 
   const doc        = parseXml(await content.async('string'));
   const fallbackPt = await defaultFontSize(zip);
@@ -191,7 +196,7 @@ export async function convertOdt(file, { render, onProgress, outputType = 'blob'
   const formulas = jobs.flatMap(j => j.plan.formulas);
   if (!formulas.length) return { blob: null, results: [], converted: 0, failed: 0 };
 
-  assignNames(formulas, await reservedNames(zip));
+  const namer = createNamer(formulas, await reservedNames(zip));
 
   const media   = [];
   const results = [];
@@ -199,6 +204,7 @@ export async function convertOdt(file, { render, onProgress, outputType = 'blob'
 
   for (const job of jobs) {
     for (const f of job.plan.formulas) {
+      f.name = namer.name(f);   // solo se queda con el número si se convierte
       onProgress?.({ done, total: formulas.length, name: f.name });
       try {
         const out  = await render({ source: f.source, mode: f.mode, display: f.display,
@@ -212,13 +218,15 @@ export async function convertOdt(file, { render, onProgress, outputType = 'blob'
           widthPt: out.widthPt, heightPt: out.heightPt,
         }), doc);
 
+        namer.commit(f);
         results.push({ name: f.name, mode: f.mode, display: f.display, source: f.source, ok: true });
       } catch (e) {
         const kind = f.mode === 'asciimath' ? 'AsciiMath' : 'LaTeX';
         f.nodes = [
-          ...parseFragment(annotationXml(`Error de ${kind}: ${e.message}`), doc),
+          ...parseFragment(annotationXml(errorComment(kind, e)), doc),
           ...rebuildText(job.nodes[f.run], f.raw, doc),
         ];
+        f.name = f.label ?? null;   // sin número: se ha quedado como texto
         results.push({ name: f.name, mode: f.mode, display: f.display, source: f.source,
                        ok: false, error: e.message });
       }

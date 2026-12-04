@@ -1,3 +1,4 @@
+import { AppError } from './appError';
 export function escapeXml(str) {
   return str
     .replace(/&/g,  '&amp;')
@@ -139,7 +140,7 @@ export async function svgToPngBlob(svgString, scale = 3) {
     ctx.drawImage(img, 0, 0);
 
     return await new Promise((res, rej) =>
-      canvas.toBlob(b => (b ? res(b) : rej(new Error('toBlob devolvió null'))), 'image/png')
+      canvas.toBlob(b => (b ? res(b) : rej(new AppError('png-failed'))), 'image/png')
     );
   } finally {
     URL.revokeObjectURL(url);

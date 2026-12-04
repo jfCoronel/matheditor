@@ -1,5 +1,7 @@
 // Generic XML plumbing shared by the OOXML (docx) and ODF (odt) injectors.
 
+import { AppError } from './appError';
+
 export const XML_DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n';
 
 export function escapeXml(str) {
@@ -11,7 +13,7 @@ export function escapeXml(str) {
 export function parseXml(text) {
   const doc = new DOMParser().parseFromString(text, 'application/xml');
   const err = doc.getElementsByTagName('parsererror')[0];
-  if (err) throw new Error(`XML no válido: ${err.textContent.slice(0, 200)}`);
+  if (err) throw new AppError('invalid-xml', { detail: err.textContent.slice(0, 200) });
   return doc;
 }
 
@@ -30,7 +32,7 @@ export function makeFragmentParser(nsMap) {
   return function parseFragment(xml, doc) {
     const parsed = new DOMParser().parseFromString(`<x ${decls}>${xml}</x>`, 'application/xml');
     const err = parsed.getElementsByTagName('parsererror')[0];
-    if (err) throw new Error(`XML generado no válido: ${err.textContent.slice(0, 200)}`);
+    if (err) throw new AppError('invalid-generated-xml', { detail: err.textContent.slice(0, 200) });
     return Array.from(parsed.documentElement.childNodes).map(n => doc.importNode(n, true));
   };
 }

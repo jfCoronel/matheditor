@@ -1,4 +1,5 @@
 import { buildExportSvg, equationPng } from './svgUtils';
+import { AppError } from './appError';
 
 // MathJax never rejects on a bad expression, and it signals the two failure kinds
 // differently. Both are read off the serialized SVG so the exact same rules can be
@@ -53,7 +54,7 @@ export function createMathRenderer({ font = '' } = {}) {
   return async function render({ source, mode, display, fontSize, name }) {
     const mj = window.MathJax;
     const typeset = mode === 'asciimath' ? mj?.asciimath2svgPromise : mj?.tex2svgPromise;
-    if (!typeset) throw new Error('MathJax no está listo');
+    if (!typeset) throw new AppError('mathjax-not-ready');
 
     const container = await typeset.call(mj, source, { display });
     // Only the <svg> elements hanging DIRECTLY off mjx-container are pieces of a
@@ -63,11 +64,10 @@ export function createMathRenderer({ font = '' } = {}) {
     // several. Counting descendants instead of children flagged perfectly whole
     // equations as broken, and only in display, which is where delimiters grow.
     const pieces = Array.from(container.children).filter(el => el.tagName.toLowerCase() === 'svg');
-    if (!pieces.length) throw new Error('MathJax no devolvió ningún SVG');
+    if (!pieces.length) throw new AppError('mathjax-no-svg');
     // Keeping the first piece would silently drop the rest of the equation.
     if (pieces.length > 1) {
-      throw new Error('MathJax devolvió la ecuación partida en trozos: ' +
-        'falta svg.linebreaks.inline = false en la configuración');
+      throw new AppError('mathjax-split');
     }
     const svgEl = pieces[0];
 

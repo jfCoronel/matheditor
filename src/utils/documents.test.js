@@ -61,6 +61,9 @@ describe.each(FORMATS)('$format: ida y vuelta', ({ format, file, convert, revert
       ['tex', true], ['asciimath', false], ['asciimath', true],
     ]);
     expect(ida.results.at(-1).name).toBe('4');
+    // La que falla no se lleva número: la numeración sigue sin huecos (el 4 es de
+    // la etiqueta escrita a mano, así que el contador pasa del 3 al 5)
+    expect(ida.results.map(r => r.name)).toEqual(['1', '2', '3', null, '5', '4']);
 
     // Ya no queda ningún delimitador salvo el de la expresión que falló
     const convertidos = (await paragraphs(ida.blob, format)).join('\n');

@@ -32,7 +32,7 @@ export default function InstallPrompt() {
       <Icon name="download" />
       <span>{t.installApp}</span>
       <button onClick={install} className="install-btn">{t.install}</button>
-      <button onClick={() => setVisible(false)} className="install-dismiss" aria-label="Cerrar">
+      <button onClick={() => setVisible(false)} className="install-dismiss" aria-label={t.close}>
         <Icon name="x" />
       </button>
     </div>

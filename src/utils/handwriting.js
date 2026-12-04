@@ -4,6 +4,8 @@
 // usuario y se guarda solo en su navegador (localStorage); la imagen del canvas
 // viaja directamente del navegador a Google, sin pasar por ningún servidor nuestro.
 
+import { AppError } from './appError';
+
 // Modelos rápidos con visión, de más a menos recomendado para leer escritura a mano
 // (la misma lista que pSolver, noviembre de 2026). Los "lite" van primero: menos
 // latencia y bastan para una ecuación. Se puede sustituir por la lista que da Google
@@ -95,7 +97,7 @@ export async function buscarModelosDisponibles() {
     const url = `${API}/models?pageSize=1000` + (pagina ? '&pageToken=' + encodeURIComponent(pagina) : '');
     const respuesta = await fetch(url, { headers: { 'x-goog-api-key': key } });
     if ([400, 401, 403].includes(respuesta.status)) throw new Error('key_incorrecta');
-    if (!respuesta.ok) throw new Error(`Error ${respuesta.status}`);
+    if (!respuesta.ok) throw new AppError('http-error', { status: respuesta.status });
     const datos = await respuesta.json();
     modelos.push(...(datos.models || []));
     pagina = datos.nextPageToken || '';

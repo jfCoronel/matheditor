@@ -6,6 +6,7 @@ import {
   trazosAPngBase64, dibujarTrazo,
 } from '../utils/handwriting';
 import { Icon } from './Icon';
+import { errorText } from '../utils/appError';
 
 const ALTO_CANVAS = 240;
 const GROSOR = 3;
@@ -231,7 +232,7 @@ export function HandwritingPanel({ inputMode, onAccept, onClose }) {
       } else if (err.message === 'respuesta_vacia') {
         setEstado({ tipo: 'error', mensaje: t.hwErrorEmpty });
       } else {
-        setEstado({ tipo: 'error', mensaje: t.hwError(err.message) });
+        setEstado({ tipo: 'error', mensaje: t.hwError(errorText(err, t)) });
       }
     } finally {
       abortController.current = null;
@@ -269,7 +270,7 @@ export function HandwritingPanel({ inputMode, onAccept, onClose }) {
       setAvisoConfig({ texto: t.hwModelsFound(lista.length), tipo: 'ok' });
     } catch (err) {
       const textos = { key_incorrecta: t.hwErrorKey, sin_key: t.hwNoKey, sin_modelos: t.hwNoModels };
-      setAvisoConfig({ texto: textos[err.message] || t.hwError(err.message), tipo: 'err' });
+      setAvisoConfig({ texto: textos[err.message] || t.hwError(errorText(err, t)), tipo: 'err' });
     } finally {
       setBuscando(false);
     }

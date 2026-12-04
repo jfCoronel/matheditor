@@ -8,6 +8,7 @@ import { wrapFormula } from './docxMath';
 import { parseImageForLatex } from './svgLoader';
 import { ODF, textNodes } from './odtInject';
 import { parseXml, serialize, findAll } from './xmlUtils';
+import { AppError } from './appError';
 
 const CONTENT  = 'content.xml';
 const STYLES   = 'styles.xml';
@@ -59,7 +60,7 @@ export function liveHrefs(docs) {
 export async function revertOdt(file, { onProgress, outputType = 'blob' } = {}) {
   const zip     = await JSZip.loadAsync(file);
   const content = zip.file(CONTENT);
-  if (!content) throw new Error('El archivo no parece un .odt (falta content.xml)');
+  if (!content) throw new AppError('not-odt');
 
   const doc = parseXml(await content.async('string'));
 

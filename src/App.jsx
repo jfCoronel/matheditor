@@ -15,9 +15,11 @@ import { extractSvgsFromDoc, readImageFile, isSvgFile, isPngFile, DOC_EXTENSIONS
 import { copyEquationSvg, copyEquationPng, copyEquationMathml } from './utils/clipboard';
 import { useMathJax } from './hooks/useMathJax';
 import { keepFontOffline } from './utils/offlineFonts';
+import { setMathJaxFont } from './utils/mathjaxFont';
 import { useDocSession } from './hooks/useDocSession';
 import { geometry } from './utils/mathRender';
 import { useLanguage } from './i18n/LanguageContext';
+import { errorText } from './utils/appError';
 
 export default function App() {
   const { t } = useLanguage();
@@ -141,10 +143,10 @@ export default function App() {
     } catch (e) {
       if (renderIdRef.current !== myId) return;
       setPreviewSvgHtml('');
-      setPreviewError(e.message);
+      setPreviewError(errorText(e, t));
       exportRef.current = { svg: '', latex: '' };
       setCurrentSvgString('');
-      setStatus(e.message, 'err');
+      setStatus(errorText(e, t), 'err');
     }
   }, [setStatus, t]);
 
@@ -195,23 +197,36 @@ export default function App() {
   }, [mjReady, font]);
 
   // okMessage: mensaje que mostrar cuando la página vuelva a cargar con la nueva fuente
-  const handleFontChange = useCallback(async (newFont, okMessage = null) => {
-    if (latexInputRef.current.trim()) {
-      localStorage.setItem('mj-restore', JSON.stringify({
-        formula: latexInputRef.current,
-        mode: inputModeRef.current,
-        fontSize: fontSizeRef.current,
-        name: equationNameRef.current,
-        color: colorRef.current,
-        display: displayRef.current,
-        ...(okMessage && { status: okMessage }),
-      }));
+  // Cambia la fuente sin recargar la página (setMathJaxFont) y vuelve a componer la
+  // ecuación con ella. Si MathJax no lo permitiera, se recarga como antes: la
+  // ecuación viaja en 'mj-restore' y la edición del documento se puede reanudar.
+  // -> true si cambió sin recargar
+  const switchFont = useCallback(async (newFont) => {
+    try {
+      await setMathJaxFont(newFont);
+    } catch (e) {
+      console.error(e);
+      if (latexInputRef.current.trim()) {
+        localStorage.setItem('mj-restore', JSON.stringify({
+          formula: latexInputRef.current, mode: inputModeRef.current, fontSize: fontSizeRef.current,
+          name: equationNameRef.current, color: colorRef.current, display: displayRef.current,
+        }));
+      }
+      localStorage.setItem('mj-font', newFont);
+      await docFlushRef.current?.();
+      window.location.reload();
+      return false;
     }
     localStorage.setItem('mj-font', newFont);
+    fontRef.current = newFont;      // ya, para los metadatos de lo que se componga ahora
     setFont(newFont);
-    await docFlushRef.current?.();   // que la edición de un documento se pueda reanudar
-    window.location.reload();
+    return true;
   }, []);
+
+  const handleFontChange = useCallback(async (newFont) => {
+    setStatus(t.fontLoading, '');
+    if (await switchFont(newFont)) renderLatex(latexInputRef.current);
+  }, [switchFont, renderLatex, setStatus, t]);
 
   const handleFontSizeChange = useCallback((pt) => {
     fontSizeRef.current = pt;
@@ -317,7 +332,7 @@ export default function App() {
           }
           done(handle.name);
         } catch (e) {
-          if (e.name !== 'AbortError') setStatus(e.message, 'err');
+          if (e.name !== 'AbortError') setStatus(errorText(e, t), 'err');
         }
       } else {
         const userInput = window.prompt(t.saveAsPrompt, suggestedName);
@@ -327,7 +342,7 @@ export default function App() {
         done(chosen);
       }
     } catch (e) {
-      setStatus(e.message, 'err');
+      setStatus(errorText(e, t), 'err');
     } finally {
       isDownloadingRef.current = false;
     }
@@ -341,7 +356,7 @@ export default function App() {
       setStatus(okMessage, 'ok');
       return true;
     } catch (e) {
-      setStatus(e.message === 'unsupported' ? t.copyUnsupported : t.copyFailed(e.message), 'err');
+      setStatus(e.message === 'unsupported' ? t.copyUnsupported : t.copyFailed(errorText(e, t)), 'err');
       return false;
     }
   }, [currentSvgString, setStatus, t]);
@@ -399,6 +414,7 @@ export default function App() {
       || fontSizeRef.current    !== (p.fontSize ?? 12)
       || colorRef.current       !== (p.color ?? DEFAULT_COLOR)
       || displayRef.current     !== (p.display ?? true)
+      || fontRef.current        !== (p.fontFamily ?? '')
       || equationNameRef.current.trim() !== (p.name ?? '');
   };
 
@@ -498,17 +514,6 @@ export default function App() {
 
       const recovered = okMessage ?? t.formulaRecovered(formula.substring(0, 60) + (formula.length > 60 ? '…' : ''));
 
-      // If the target font differs from the loaded one, trigger a page reload.
-      // Set refs first so handleFontChange saves the correct restore payload.
-      if (targetFontFamily !== fontRef.current) {
-        latexInputRef.current = formula;
-        inputModeRef.current  = mode;
-        fontSizeRef.current   = targetFontSize;
-        setFontSize(targetFontSize);
-        handleFontChange(targetFontFamily, recovered);
-        return;
-      }
-
       // El mensaje de «recuperada» lo pone renderLatex al terminar: puesto aquí,
       // el «Renderizado» de después lo tapaba al momento.
       fontSizeRef.current = targetFontSize;
@@ -517,11 +522,16 @@ export default function App() {
       setInputMode(mode);
       latexInputRef.current = formula;
       setLatexInput(formula);
-      renderLatex(formula, targetFontSize, recovered);
+      // Con otra fuente, primero se cambia (sin recargar) y después se compone
+      if (targetFontFamily !== fontRef.current) {
+        switchFont(targetFontFamily).then(ok => { if (ok) renderLatex(formula, targetFontSize, recovered); });
+      } else {
+        renderLatex(formula, targetFontSize, recovered);
+      }
     } else {
       setStatus(t.noFormulaMetadata(name), 'err');
     }
-  }, [renderLatex, setStatus, t, handleFontChange]);
+  }, [renderLatex, setStatus, t, switchFont]);
 
   const loadPickerItem = useCallback((item, okMessage) => loadEquation(item.parsed, item.name, okMessage), [loadEquation]);
 
@@ -538,7 +548,7 @@ export default function App() {
       setStatus(t.errorReadingFile, 'err');
       return;
     }
-    try { loadPickerItem(item); } catch (err) { setStatus(t.errorParsingSvg(err.message), 'err'); }
+    try { loadPickerItem(item); } catch (err) { setStatus(t.errorParsingSvg(errorText(err, t)), 'err'); }
   }, [loadPickerItem, setStatus, t]);
 
   const handleLoadDoc = useCallback(async (file) => {
@@ -557,7 +567,7 @@ export default function App() {
       setSvgPicker(svgs);
       setStatus(t.svgsFound(svgs.length), '');
     } catch (e) {
-      setStatus(t.errorProcessingDoc(e.message), 'err');
+      setStatus(t.errorProcessingDoc(errorText(e, t)), 'err');
     }
   }, [loadPickerItem, setStatus, t]);
 
@@ -598,7 +608,7 @@ export default function App() {
         setStatus(t.svgsFound(all.length), '');
       }
     } catch (e) {
-      setStatus(t.errorProcessingDoc(e.message), 'err');
+      setStatus(t.errorProcessingDoc(errorText(e, t)), 'err');
     }
   }, [handleLoadDoc, handleLoadFile, loadPickerItem, setStatus, t]);
 

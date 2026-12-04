@@ -7,6 +7,7 @@ import { revertOdt } from '../utils/odtRevert';
 import { createMathRenderer } from '../utils/mathRender';
 import { pickDocument, saveDocument, outputName } from '../utils/docFile';
 import { Icon } from './Icon';
+import { errorText } from '../utils/appError';
 
 // '_svg' for the documents where the expressions have become images, '_code' for
 // the way back. The suffix is part of the contract with the user, not a label:
@@ -47,6 +48,8 @@ export function ConvertDoc({ mjReady, font, onStatus, onEditDoc, editBusy }) {
     try {
       const result = await run(file, {
         render: createMathRenderer({ font }),
+        // El comentario de error que se deja en el documento, en el idioma de la interfaz
+        errorComment: (kind, e) => t.docErrorComment(kind, errorText(e, t)),
         onProgress: ({ done, total }) => onStatus(
           dir === 'svg' ? t.convertingProgress(done, total) : t.revertingProgress(done, total), ''),
       });
@@ -66,7 +69,7 @@ export function ConvertDoc({ mjReady, font, onStatus, onEditDoc, editBusy }) {
         failed:  dir === 'svg' ? result.failed : 0,
       });
     } catch (err) {
-      onStatus(t.errorProcessingDoc(err.message), 'err');
+      onStatus(t.errorProcessingDoc(errorText(err, t)), 'err');
     } finally {
       setBusy(false);
     }

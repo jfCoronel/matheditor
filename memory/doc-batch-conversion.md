@@ -12,7 +12,8 @@ expresiones escritas en un documento a SVG, sustituyéndolas **en su sitio**.
 - Nombres: si la fórmula display lleva detrás su número escrito a mano (`$$ x $$ (1)`,
   `(3.2)`, `[4]`) ese número **es** el nombre; el resto reciben el contador automático
   `1…n`, saltando los valores ya ocupados por una etiqueta para que las dos
-  numeraciones no colisionen. Solo las conversiones con éxito consumen número; un
+  numeraciones no colisionen. Solo las conversiones con éxito consumen número (confirmado con el usuario el
+  2026-12-04; el código numeraba también las fallidas hasta la 0.11.0, `createNamer`); un
   segundo pase reserva los nombres existentes y numera desde ahí.
 - El `$$…$$` original **se borra**: los metadatos `lxs2-` del SVG son la única
   fuente para el camino inverso (ver [[word-svg-metadata]]).

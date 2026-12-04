@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  scanFormulas, planParagraph, assignNames, normalizeTypography, wrapFormula, flattenRuns,
+  scanFormulas, planParagraph, assignNames, createNamer, normalizeTypography, wrapFormula, flattenRuns,
 } from './docxMath';
 
 describe('scanFormulas', () => {
@@ -89,6 +89,17 @@ describe('assignNames', () => {
 
   it('respeta los nombres ya usados en una pasada anterior', () => {
     expect(assignNames([f(), f()], ['1', '2']).map(x => x.name)).toEqual(['3', '4']);
+  });
+
+  it('una fórmula que falla no gasta número', () => {
+    const fs = [f(), f(), f('3'), f()];
+    const namer = createNamer(fs);
+    const names = fs.map((x, i) => {
+      const name = namer.name(x);
+      if (i !== 0) namer.commit(x);          // la primera falla
+      return i === 0 ? null : name;
+    });
+    expect(names).toEqual([null, '1', '3', '2']);
   });
 });
 

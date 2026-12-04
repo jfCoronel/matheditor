@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
 import { parseSvgForLatex, parsePngForLatex } from './svgLoader';
+import { AppError } from './appError';
 
 // Folder holding the images of each document format
 const MEDIA_DIR = {
@@ -26,7 +27,7 @@ const sameEquation = (a, b) =>
  */
 export async function extractSvgsFromDoc(file) {
   const dir = MEDIA_DIR[extOf(file.name)];
-  if (!dir) throw new Error(`Formato no soportado: .${extOf(file.name)}`);
+  if (!dir) throw new AppError('unsupported-format', { ext: extOf(file.name) });
 
   const zip = await JSZip.loadAsync(file);
   const svgs = [];

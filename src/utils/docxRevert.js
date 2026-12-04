@@ -13,6 +13,7 @@ import { wrapFormula } from './docxMath';
 import { parseImageForLatex } from './svgLoader';
 import { NS } from './ooxml';
 import { parseXml, serialize, findAll } from './xmlUtils';
+import { AppError } from './appError';
 
 const XML_NS   = 'http://www.w3.org/XML/1998/namespace';
 const DOC_PART = 'word/document.xml';
@@ -86,7 +87,7 @@ export function liveRelIds(doc) {
 export async function revertDocx(file, { onProgress, outputType = 'blob' } = {}) {
   const zip      = await JSZip.loadAsync(file);
   const docEntry = zip.file(DOC_PART);
-  if (!docEntry) throw new Error('El archivo no parece un .docx (falta word/document.xml)');
+  if (!docEntry) throw new AppError('not-docx');
 
   const doc     = parseXml(await docEntry.async('string'));
   const relsDoc = parseXml(await zip.file(RELS).async('string'));

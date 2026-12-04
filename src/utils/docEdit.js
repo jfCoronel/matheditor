@@ -20,6 +20,7 @@ import { relationships, partPath as docxPart, ancestorRun, blipRefs, liveRelIds 
 import { nextRelId, addRelationship, ensureContentTypes, safeName } from './docxInject';
 import { ODF, addManifestEntry } from './odtInject';
 import { imageBytes, liveHrefs, partPath as odtPart } from './odtRevert';
+import { AppError } from './appError';
 
 const DOCX = { doc: 'word/document.xml', rels: 'word/_rels/document.xml.rels', types: '[Content_Types].xml' };
 const ODT  = { content: 'content.xml', styles: 'styles.xml', manifest: 'META-INF/manifest.xml' };
@@ -93,7 +94,7 @@ async function listOdt(zip) {
 
 function requireEntry(zip, path) {
   const entry = zip.file(path);
-  if (!entry) throw new Error(`El documento no es válido (falta ${path})`);
+  if (!entry) throw new AppError('invalid-doc', { path });
   return entry;
 }
 
