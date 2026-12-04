@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildExportSvg as build, injectFilenameInSvg, encodeLatexId, svgForPasting } from './svgUtils';
 import { parseSvgForLatex } from './svgLoader';
-import { detectError, geometry } from './mathRender';
+import { detectError, geometry, makeRenderer } from './mathRender';
 import { outputName } from './docFile';
 
 // Un <svg> como el que devuelve MathJax: viewBox en milésimas de em y currentColor
@@ -146,5 +146,31 @@ describe('svgForPasting', () => {
     expect(root.getAttribute('width')).toBe('99.481');
     expect(root.getAttribute('height')).toBe('29.183');
     expect(root.getAttribute('id')).toBe('lxs2-abc');
+  });
+});
+
+describe('makeRenderer', () => {
+  // MathJax y el PNG se sustituyen: lo que se prueba es lo que hace el renderer con ellos
+  const container = () => {
+    const c = document.createElement('mjx-container');
+    c.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -750 2000 1000"><g fill="currentColor"></g></svg>';
+    return c;
+  };
+  const render = makeRenderer({
+    typeset: async () => container(),
+    png: async () => new Blob([new Uint8Array([1, 2, 3])]),
+  });
+
+  it('guarda en los metadatos si la ecuación va en línea', async () => {
+    const inline = await render({ source: 'x^2', mode: 'tex', display: false, fontSize: 12, name: '3' });
+    expect(parseSvgForLatex(inline.svg)).toMatchObject({ formula: 'x^2', display: false, name: '3' });
+    const block = await render({ source: 'x^2', mode: 'tex', display: true, fontSize: 12, name: '4' });
+    expect(parseSvgForLatex(block.svg).display).not.toBe(false);
+  });
+
+  it('da el tamaño en puntos y el PNG', async () => {
+    const out = await render({ source: 'x', mode: 'tex', display: true, fontSize: 10, name: '' });
+    expect(out).toMatchObject({ widthPt: 20, heightPt: 10, depthPt: 2.5 });
+    expect(Array.from(out.png)).toEqual([1, 2, 3]);
   });
 });

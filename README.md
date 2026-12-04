@@ -92,6 +92,46 @@ funciones necesitan la File System Access API, que hoy solo tienen Chrome y Edge
 - Guardar el documento convertido en la carpeta del original (en los demás se
   descarga con el mismo nombre).
 
+## Línea de comandos (y asistentes de IA)
+
+Lo que la web hace con los documentos también se puede hacer desde el terminal, sin
+navegador: con el mismo MathJax y el mismo formato, así que los documentos resultantes
+se siguen editando en la web. Está pensado también para que lo use una IA (Claude
+Code, por ejemplo): con `--json` todo sale como JSON, y cada fórmula que falla trae el
+mensaje de error real de MathJax.
+
+```sh
+npm install                                    # una vez, en este repositorio
+node cli/matheditor.js convert informe.docx    # $$…$$ → imágenes: informe_svg.docx
+node cli/matheditor.js list informe_svg.docx   # posición, nombre y código de cada una
+node cli/matheditor.js set informe_svg.docx --eq 3 --latex '\int_0^1 f(x)\,dx'
+node cli/matheditor.js revert informe_svg.docx # imágenes → $$…$$: informe_code.docx
+node cli/matheditor.js render --latex 'E=mc^2' -o eq.svg   # o eq.png; sin -o, solo comprueba
+node cli/matheditor.js --help                  # todas las opciones (--font, --size, --name…)
+```
+
+Con `npm link` queda instalado como `matheditor` en todo el sistema. Funciona con
+`.docx` y `.odt`. Códigos de salida: `0` bien, `1` error de uso o de archivo, `2`
+alguna fórmula no se ha podido convertir (el documento se guarda igual, con la
+fórmula como texto y un comentario con el error).
+
+**Cómo trabaja una IA con él:**
+
+1. Escribe el documento con cualquier herramienta, con cada fórmula como `$$…$$`
+   (LaTeX) o `$$$…$$$` (AsciiMath) en su sitio. Si no hay texto delante en su párrafo
+   sale como ecuación de bloque (detrás puede llevar su número, `(3)`); si lo hay,
+   en línea con el texto.
+2. Ejecuta `convert --json`. Si sale con código 2, mira `failures` (cada una con su
+   `code` y su `error`), corrige esas fórmulas en el documento original y vuelve a
+   convertir. Para comprobar una fórmula antes, `render --latex '…' --json`.
+3. Para cambiar después una ecuación concreta: `list --json` para ver su posición y
+   `set --eq N --latex '…'`. Lo que no se indica (nombre, tamaño, fuente, estilo) se
+   conserva.
+
+El código está en [cli/](cli/): [render.js](cli/render.js) pone en Node lo que en la
+web hace el navegador (MathJax, jsdom para el DOM y resvg para el PNG) y usa los
+mismos módulos de documentos que la web.
+
 ## Historial de cambios, cita y licencia
 
 Las novedades de cada versión están en [CHANGELOG.md](CHANGELOG.md), enlazado también
@@ -159,6 +199,7 @@ src/
   data/                   ejemplos y autocompletado
 ejemplos/                 documentos de prueba para la conversión
 docs/img/                 capturas del README
+cli/                      línea de comandos: matheditor.js (órdenes) y render.js (MathJax en Node)
 memory/                   notas de diseño y decisiones tomadas
 ```
 

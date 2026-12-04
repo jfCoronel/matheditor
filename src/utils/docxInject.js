@@ -1,9 +1,9 @@
 import JSZip from 'jszip';
-import { planParagraph, createNamer } from './docxMath';
-import { parseSvgForLatex } from './svgLoader';
-import { NS, SVG_EXT_URI, DPI_EXT_URI, parseFragment, halfPointsToPt, ptToEmu } from './ooxml';
-import { escapeXml, parseXml, serialize, childrenNS, findAll } from './xmlUtils';
-import { AppError } from './appError';
+import { planParagraph, createNamer } from './docxMath.js';
+import { parseSvgForLatex } from './svgLoader.js';
+import { NS, SVG_EXT_URI, DPI_EXT_URI, parseFragment, halfPointsToPt, ptToEmu } from './ooxml.js';
+import { escapeXml, parseXml, serialize, childrenNS, findAll } from './xmlUtils.js';
+import { AppError } from './appError.js';
 
 const XML_NS   = 'http://www.w3.org/XML/1998/namespace';
 const DOC_PART = 'word/document.xml';

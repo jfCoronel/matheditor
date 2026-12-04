@@ -7,10 +7,10 @@
 // posición que usa docEdit (odtFrames), para que pulsar una sea elegirla.
 
 import JSZip from 'jszip';
-import { parseXml, findAll } from './xmlUtils';
-import { ODF } from './odtInject';
-import { imageBytes } from './odtRevert';
-import { odtFrames } from './docEdit';
+import { parseXml, findAll } from './xmlUtils.js';
+import { ODF } from './odtInject.js';
+import { imageBytes } from './odtRevert.js';
+import { odtFrames } from './docEdit.js';
 
 const TABLE = 'urn:oasis:names:tc:opendocument:xmlns:table:1.0';
 

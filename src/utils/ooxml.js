@@ -1,6 +1,6 @@
 // WordprocessingML plumbing: namespaces, unit conversion and the fragment parser
 // used to splice generated XML into an existing .docx.
-import { makeFragmentParser } from './xmlUtils';
+import { makeFragmentParser } from './xmlUtils.js';
 
 export const NS = {
   w:    'http://schemas.openxmlformats.org/wordprocessingml/2006/main',

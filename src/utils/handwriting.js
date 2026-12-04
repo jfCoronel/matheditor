@@ -4,7 +4,7 @@
 // usuario y se guarda solo en su navegador (localStorage); la imagen del canvas
 // viaja directamente del navegador a Google, sin pasar por ningún servidor nuestro.
 
-import { AppError } from './appError';
+import { AppError } from './appError.js';
 
 // Modelos rápidos con visión, de más a menos recomendado para leer escritura a mano
 // (la misma lista que pSolver, noviembre de 2026). Los "lite" van primero: menos

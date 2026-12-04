@@ -12,15 +12,15 @@
 // dropped only when nothing else points at them.
 
 import JSZip from 'jszip';
-import { parseImageForLatex } from './svgLoader';
-import { pickerItem } from './docUtils';
-import { NS, SVG_EXT_URI, ptToEmu } from './ooxml';
-import { parseXml, serialize, childrenNS, findAll } from './xmlUtils';
-import { relationships, partPath as docxPart, ancestorRun, blipRefs, liveRelIds } from './docxRevert';
-import { nextRelId, addRelationship, ensureContentTypes, safeName } from './docxInject';
-import { ODF, addManifestEntry } from './odtInject';
-import { imageBytes, liveHrefs, partPath as odtPart } from './odtRevert';
-import { AppError } from './appError';
+import { parseImageForLatex } from './svgLoader.js';
+import { pickerItem } from './docUtils.js';
+import { NS, SVG_EXT_URI, ptToEmu } from './ooxml.js';
+import { parseXml, serialize, childrenNS, findAll } from './xmlUtils.js';
+import { relationships, partPath as docxPart, ancestorRun, blipRefs, liveRelIds } from './docxRevert.js';
+import { nextRelId, addRelationship, ensureContentTypes, safeName } from './docxInject.js';
+import { ODF, addManifestEntry } from './odtInject.js';
+import { imageBytes, liveHrefs, partPath as odtPart } from './odtRevert.js';
+import { AppError } from './appError.js';
 
 const DOCX = { doc: 'word/document.xml', rels: 'word/_rels/document.xml.rels', types: '[Content_Types].xml' };
 const ODT  = { content: 'content.xml', styles: 'styles.xml', manifest: 'META-INF/manifest.xml' };

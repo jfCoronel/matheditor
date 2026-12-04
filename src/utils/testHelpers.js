@@ -1,5 +1,5 @@
 // Ayudas para los tests (no es un archivo de tests: no termina en .test.js)
-import { buildExportSvg } from './svgUtils';
+import { buildExportSvg } from './svgUtils.js';
 
 // PNG con bloques tEXt hechos a mano (el lector no comprueba el CRC); el Blob de
 // jsdom no tiene arrayBuffer() y no se pueden usar las funciones de svgUtils.

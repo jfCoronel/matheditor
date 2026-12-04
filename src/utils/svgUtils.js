@@ -1,4 +1,4 @@
-import { AppError } from './appError';
+import { AppError } from './appError.js';
 export function escapeXml(str) {
   return str
     .replace(/&/g,  '&amp;')
@@ -223,8 +223,9 @@ export async function addPngDpi(pngBlob, dpi) {
 // PNG of an exported SVG: rendered at `scale` times its size, with the resolution
 // declared so it lands at its real size in points, and the source code and the
 // metadata of the SVG inside so the editor can reopen it.
-export async function equationPng(svgString, source, scale = 3) {
-  const png = await addPngDpi(await svgToPngBlob(svgString, scale), 96 * scale);
+// `raster(svgString, scale)` draws the PNG: a canvas in the browser, resvg in Node.
+export async function equationPng(svgString, source, scale = 3, raster = svgToPngBlob) {
+  const png = await addPngDpi(await raster(svgString, scale), 96 * scale);
   return addPngMetadataId(await addPngLatexMetadata(png, source), svgString);
 }
 

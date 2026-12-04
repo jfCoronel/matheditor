@@ -1,6 +1,6 @@
 // Generic XML plumbing shared by the OOXML (docx) and ODF (odt) injectors.
 
-import { AppError } from './appError';
+import { AppError } from './appError.js';
 
 export const XML_DECL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\r\n';
 

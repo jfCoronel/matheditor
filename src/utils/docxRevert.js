@@ -9,11 +9,11 @@
 // keeps it. An image that says nothing is left exactly where it is.
 
 import JSZip from 'jszip';
-import { wrapFormula } from './docxMath';
-import { parseImageForLatex } from './svgLoader';
-import { NS } from './ooxml';
-import { parseXml, serialize, findAll } from './xmlUtils';
-import { AppError } from './appError';
+import { wrapFormula } from './docxMath.js';
+import { parseImageForLatex } from './svgLoader.js';
+import { NS } from './ooxml.js';
+import { parseXml, serialize, findAll } from './xmlUtils.js';
+import { AppError } from './appError.js';
 
 const XML_NS   = 'http://www.w3.org/XML/1998/namespace';
 const DOC_PART = 'word/document.xml';

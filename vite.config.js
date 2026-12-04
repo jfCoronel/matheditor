@@ -70,6 +70,6 @@ export default defineConfig(async () => ({
   test: {
     // DOMParser y XMLSerializer para los módulos de documentos y de SVG
     environment: 'jsdom',
-    include: ['src/**/*.test.{js,jsx}'],
+    include: ['src/**/*.test.{js,jsx}', 'cli/**/*.test.js'],
   },
 }));

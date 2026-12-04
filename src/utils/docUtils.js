@@ -1,5 +1,5 @@
-import { parseSvgForLatex, parsePngForLatex } from './svgLoader';
-import { AppError } from './appError';
+import { parseSvgForLatex, parsePngForLatex } from './svgLoader.js';
+import { AppError } from './appError.js';
 
 // Folder holding the images of each document format
 const MEDIA_DIR = {

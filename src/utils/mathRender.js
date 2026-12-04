@@ -1,5 +1,5 @@
-import { buildExportSvg, equationPng } from './svgUtils';
-import { AppError } from './appError';
+import { buildExportSvg, equationPng } from './svgUtils.js';
+import { AppError } from './appError.js';
 
 // MathJax never rejects on a bad expression, and it signals the two failure kinds
 // differently. Both are read off the serialized SVG so the exact same rules can be
@@ -49,14 +49,15 @@ export function geometry(viewBox, fontSize) {
 /**
  * Builds the `render` function that convertDocx injects. Kept apart from the
  * OOXML code so the injector can be exercised without MathJax or a canvas.
+ *
+ * The typesetting and the PNG are injected too, so the same rules run in the
+ * browser and in Node (cli/):
+ *   typeset(source, mode, display) -> the mjx-container element MathJax returns
+ *   png(svgString, source)         -> Blob of the PNG with its metadata
  */
-export function createMathRenderer({ font = '' } = {}) {
+export function makeRenderer({ typeset, png = equationPng, font = '' }) {
   return async function render({ source, mode, display, fontSize, name }) {
-    const mj = window.MathJax;
-    const typeset = mode === 'asciimath' ? mj?.asciimath2svgPromise : mj?.tex2svgPromise;
-    if (!typeset) throw new AppError('mathjax-not-ready');
-
-    const container = await typeset.call(mj, source, { display });
+    const container = await typeset(source, mode, display);
     // Only the <svg> elements hanging DIRECTLY off mjx-container are pieces of a
     // line-broken expression — MathJax separates those with <mjx-break>. Nested
     // ones are something else entirely: a stretchy delimiter ('\left( … \right)')
@@ -74,13 +75,28 @@ export function createMathRenderer({ font = '' } = {}) {
     const error = detectError(svgEl.outerHTML);
     if (error) throw new Error(error);
 
-    const svg = buildExportSvg(svgEl, source, fontSize, mode, font, String(name));
-    const png = await equationPng(svg, source);
+    // El estilo queda en los metadatos: al volver a abrir una ecuación en línea del
+    // documento (en la web o con la línea de comandos), sigue siendo en línea
+    const svg = buildExportSvg(svgEl, source, fontSize, mode, font, String(name), { display });
+    const pngBlob = await png(svg, source);
 
     return {
       svg,
-      png: new Uint8Array(await png.arrayBuffer()),
+      png: new Uint8Array(await pngBlob.arrayBuffer()),
       ...geometry(svgEl.getAttribute('viewBox'), fontSize),
     };
   };
+}
+
+/** The renderer of the web app: the MathJax loaded in the page and a canvas. */
+export function createMathRenderer({ font = '' } = {}) {
+  return makeRenderer({
+    font,
+    typeset(source, mode, display) {
+      const mj = window.MathJax;
+      const fn = mode === 'asciimath' ? mj?.asciimath2svgPromise : mj?.tex2svgPromise;
+      if (!fn) throw new AppError('mathjax-not-ready');
+      return fn.call(mj, source, { display });
+    },
+  });
 }

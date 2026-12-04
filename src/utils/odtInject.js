@@ -1,8 +1,8 @@
 import JSZip from 'jszip';
-import { planParagraph, createNamer } from './docxMath';
-import { parseSvgForLatex } from './svgLoader';
-import { escapeXml, parseXml, serialize, findAll, makeFragmentParser } from './xmlUtils';
-import { AppError } from './appError';
+import { planParagraph, createNamer } from './docxMath.js';
+import { parseSvgForLatex } from './svgLoader.js';
+import { escapeXml, parseXml, serialize, findAll, makeFragmentParser } from './xmlUtils.js';
+import { AppError } from './appError.js';
 
 export const ODF = {
   office:   'urn:oasis:names:tc:opendocument:xmlns:office:1.0',

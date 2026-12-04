@@ -4,11 +4,11 @@
 // only record of what the equation says.
 
 import JSZip from 'jszip';
-import { wrapFormula } from './docxMath';
-import { parseImageForLatex } from './svgLoader';
-import { ODF, textNodes } from './odtInject';
-import { parseXml, serialize, findAll } from './xmlUtils';
-import { AppError } from './appError';
+import { wrapFormula } from './docxMath.js';
+import { parseImageForLatex } from './svgLoader.js';
+import { ODF, textNodes } from './odtInject.js';
+import { parseXml, serialize, findAll } from './xmlUtils.js';
+import { AppError } from './appError.js';
 
 const CONTENT  = 'content.xml';
 const STYLES   = 'styles.xml';

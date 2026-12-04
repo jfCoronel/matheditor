@@ -1,4 +1,4 @@
-import { unescapeXml } from './svgUtils';
+import { unescapeXml } from './svgUtils.js';
 
 function fromB64url(b64url) {
   const b64    = b64url.replace(/-/g, '+').replace(/_/g, '/');

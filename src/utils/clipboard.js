@@ -1,4 +1,4 @@
-import { equationPng, escapeXml, svgForPasting } from './svgUtils';
+import { equationPng, escapeXml, svgForPasting } from './svgUtils.js';
 
 // Copiar la ecuación para pegarla directamente en otra aplicación, sin pasar por un
 // archivo. Los ClipboardItem se construyen al momento con promesas dentro: Safari

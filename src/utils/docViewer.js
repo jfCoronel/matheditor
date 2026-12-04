@@ -1,5 +1,5 @@
 import { parseAsync, renderDocument } from 'docx-preview';
-import { tagDocxForViewer } from './docEdit';
+import { tagDocxForViewer } from './docEdit.js';
 
 // Solo el cuerpo: las ecuaciones que se editan son las de word/document.xml, y
 // cabeceras, notas o comentarios solo añadirían imágenes que no son de la lista.

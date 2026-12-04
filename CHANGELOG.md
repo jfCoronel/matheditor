@@ -3,6 +3,15 @@
 Novedades de cada versión de [MathEditor](https://matheditor.jfcoronel.org). La versión
 en uso aparece en el pie de la página.
 
+## 1.1.0 — 2026-12-04
+
+- **Línea de comandos** (`cli/matheditor.js`): convertir, listar, cambiar y
+  devolver a código las ecuaciones de un `.docx` o `.odt`, y dibujar ecuaciones
+  sueltas, sin navegador. Con salida en JSON y los errores de MathJax, para que la
+  use también una IA. Los documentos son iguales a los de la web.
+- Al convertir un documento, las ecuaciones en línea guardan su estilo: al
+  editarlas después ya no se vuelven de bloque (más grandes).
+
 ## 1.0.1 — 2026-12-04
 
 - Navegador de ecuaciones: todas las miniaturas a la misma escala (las de una sola
