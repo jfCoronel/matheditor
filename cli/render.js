@@ -21,29 +21,33 @@ globalThis.document      ??= window.document;
 // but keeping the order makes that irrelevant.
 const { makeRenderer } = await import('../src/utils/mathRender.js');
 const { equationPng }  = await import('../src/utils/svgUtils.js');
+const { setMathJaxFont } = await import('../src/utils/mathjaxFont.js');
 
 // The same configuration as index.html (minus the paths: Node finds MathJax and
-// its fonts in node_modules).
-function mathjaxConfig(font) {
-  return {
-    loader: { load: ['input/tex', 'input/asciimath', 'output/svg'] },
-    tex: { inlineMath: [['$', '$']], displayMath: [['$$', '$$']] },
-    svg: { fontCache: 'local', scale: 1.1, linebreaks: { inline: false } },
-    ...(font ? { output: { font } } : {}),
-    startup: { typeset: false },
-  };
-}
+// its fonts in node_modules). It starts with the default font; others are switched
+// to on demand, as the web app does (setMathJaxFont).
+const MATHJAX_CONFIG = {
+  loader: { load: ['input/tex', 'input/asciimath', 'output/svg'] },
+  tex: { inlineMath: [['$', '$']], displayMath: [['$$', '$$']] },
+  svg: { fontCache: 'local', scale: 1.1, linebreaks: { inline: false } },
+  startup: { typeset: false },
+};
 
-// MathJax can only be set up once per process, and with a single font.
+// MathJax can only be set up once per process
 let started = null;
-function startMathJax(font) {
-  if (!started) {
-    started = (async () => {
-      const { default: MathJax } = await import('mathjax');
-      return { MJ: await MathJax.init(mathjaxConfig(font)), font };
-    })();
-  }
-  return started;
+const startMathJax = () => (started ??= (async () => {
+  const { default: MathJax } = await import('mathjax');
+  return MathJax.init(MATHJAX_CONFIG);
+})());
+
+// One equation at a time: switching the font and typesetting have to go together,
+// or two requests with different fonts (the MCP server) would mix them up.
+let activeFont = '';
+let queue = Promise.resolve();
+function exclusive(task) {
+  const run = queue.then(task, task);
+  queue = run.catch(() => {});
+  return run;
 }
 
 async function rasterize(svgString, scale) {
@@ -59,19 +63,22 @@ async function rasterize(svgString, scale) {
 
 /** The `render` function that the document modules expect. */
 export async function createNodeRenderer({ font = '' } = {}) {
-  const { MJ, font: active } = await startMathJax(font);
-  if (active !== font) throw new Error(`MathJax ya está iniciado con la fuente ${active || 'por defecto'}`);
+  const MJ = await startMathJax();
   const adaptor = MJ.startup.adaptor;
 
   return makeRenderer({
     font,
-    async typeset(source, mode, display) {
+    typeset: (source, mode, display) => exclusive(async () => {
+      if (font !== activeFont) {
+        await setMathJaxFont(font, MJ);
+        activeFont = font;
+      }
       const fn = mode === 'asciimath' ? MJ.asciimath2svgPromise : MJ.tex2svgPromise;
       const node = await fn.call(MJ, source, { display });
       const holder = window.document.createElement('div');
       holder.innerHTML = adaptor.outerHTML(node);
       return holder.firstElementChild;
-    },
+    }),
     png: (svg, source) => equationPng(svg, source, 3, rasterize),
   });
 }

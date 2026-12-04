@@ -128,9 +128,44 @@ fórmula como texto y un comentario con el error).
    `set --eq N --latex '…'`. Lo que no se indica (nombre, tamaño, fuente, estilo) se
    conserva.
 
-El código está en [cli/](cli/): [render.js](cli/render.js) pone en Node lo que en la
-web hace el navegador (MathJax, jsdom para el DOM y resvg para el PNG) y usa los
-mismos módulos de documentos que la web.
+### Servidor MCP
+
+Para asistentes que admiten herramientas MCP (Claude Desktop, Claude Code y otros), las
+mismas órdenes están como herramientas: `convert_document`, `list_equations`,
+`set_equation`, `revert_document` y `render_equation`, que además devuelve la imagen de
+la ecuación para que el asistente la vea. El servidor lleva sus propias instrucciones
+de uso, así que el asistente sabe cómo trabajar con él sin más explicaciones.
+
+En **Claude Code**:
+
+```sh
+claude mcp add matheditor -e MATHEDITOR_LANG=es -- node /ruta/a/matheditor/cli/mcp.js
+```
+
+En **Claude Desktop**, en *Ajustes → Desarrollador → Editar configuración*
+(`claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "matheditor": {
+      "command": "node",
+      "args": ["/ruta/a/matheditor/cli/mcp.js"],
+      "env": { "MATHEDITOR_LANG": "es" }
+    }
+  }
+}
+```
+
+Si Claude Desktop no encuentra `node`, se pone su ruta completa (la que da
+`which node`). `MATHEDITOR_LANG` elige el idioma de los mensajes (`es` o `en`). Con
+las rutas de los documentos, mejor absolutas.
+
+El código está en [cli/](cli/): [commands.js](cli/commands.js) tiene las órdenes,
+que usan tanto [matheditor.js](cli/matheditor.js) (terminal) como [mcp.js](cli/mcp.js)
+(servidor MCP); [render.js](cli/render.js) pone en Node lo que en la web hace el
+navegador (MathJax, jsdom para el DOM y resvg para el PNG) y usa los mismos módulos de
+documentos que la web.
 
 ## Historial de cambios, cita y licencia
 
@@ -199,7 +234,7 @@ src/
   data/                   ejemplos y autocompletado
 ejemplos/                 documentos de prueba para la conversión
 docs/img/                 capturas del README
-cli/                      línea de comandos: matheditor.js (órdenes) y render.js (MathJax en Node)
+cli/                      línea de comandos y servidor MCP (commands.js, matheditor.js, mcp.js, render.js)
 memory/                   notas de diseño y decisiones tomadas
 ```
 

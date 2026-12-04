@@ -8,7 +8,7 @@ authors:
     alias: "jfCoronel"
     orcid: "https://orcid.org/0000-0002-7732-1334"
     affiliation: "Departamento de Ingeniería Energética, Universidad de Sevilla"
-version: "1.1.0"
+version: "1.2.0"
 date-released: "2026-12-04"
 license: MIT
 # DOI de todas las versiones (concept DOI): siempre lleva a la última

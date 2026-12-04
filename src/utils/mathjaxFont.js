@@ -8,9 +8,11 @@
 
 const DEFAULT_FONT = 'mathjax-newcm';
 
-/** font: '' para la de por defecto, o 'mathjax-stix2', 'mathjax-fira'… */
-export async function setMathJaxFont(font) {
-  const MJ = window.MathJax;
+/**
+ * font: '' para la de por defecto, o 'mathjax-stix2', 'mathjax-fira'…
+ * MJ: el MathJax de la página, o el de Node (cli/render.js)
+ */
+export async function setMathJaxFont(font, MJ = window.MathJax) {
   const name = font || DEFAULT_FONT;
   const doc = MJ?.startup?.document;
   if (!doc || !MJ.loader) throw new Error('MathJax no está listo');

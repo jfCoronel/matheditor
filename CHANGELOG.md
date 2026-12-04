@@ -3,6 +3,13 @@
 Novedades de cada versión de [MathEditor](https://matheditor.jfcoronel.org). La versión
 en uso aparece en el pie de la página.
 
+## 1.2.0 — 2026-12-04
+
+- **Servidor MCP** (`cli/mcp.js`): las órdenes de la línea de comandos como
+  herramientas para asistentes de IA (Claude Code, Claude Desktop y otros). Con
+  instrucciones de uso propias, la imagen de cada ecuación para que el asistente la
+  vea y cambio de fuente sin reiniciar. Cómo conectarlo, en el README.
+
 ## 1.1.0 — 2026-12-04
 
 - **Línea de comandos** (`cli/matheditor.js`): convertir, listar, cambiar y
