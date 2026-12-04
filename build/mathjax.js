@@ -29,8 +29,9 @@ const FONT_EXTENSIONS = ['mhchem', 'bbm', 'bboldx', 'dsfont'];
 const PRECACHED_EXTENSIONS = ['mhchem'];
 
 // Lo que se copia de cada paquete (rutas relativas, carpetas enteras o archivos)
+// (LICENSE: la licencia Apache 2.0 de MathJax pide acompañar con ella los archivos copiados)
 const CORE_PARTS = ['startup.js', 'core.js', 'loader.js', 'input', 'output/svg.js',
-  'ui', 'a11y', 'sre', 'adaptors'];
+  'ui', 'a11y', 'sre', 'adaptors', 'LICENSE'];
 const FONT_PARTS = ['svg.js', 'svg'];
 
 // Alfabetos que no son matemáticos: no se guardan de antemano (si se usan, sí al usarlos)

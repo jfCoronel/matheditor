@@ -43,9 +43,9 @@ export function EquationNavigator({ items, pageOf, thumb, onGo }) {
         {filtered.map(item => {
           const page = pageOf.get(item.index);
           const image = thumb(item);
-          // A la escala del documento, pero sin que las de línea queden ilegibles ni
-          // las grandes ocupen demasiado
-          const size = image?.heightPt ? { height: `clamp(20px, ${image.heightPt * 0.85}pt, 40px)`, width: 'auto' } : undefined;
+          // Todas a la misma escala, la del documento, salvo las muy altas. Sin mínimo:
+          // una de una sola línea (∇·B = 0) salía al doble que las que llevan fracciones
+          const size = image?.heightPt ? { height: `min(${image.heightPt * 0.85}pt, 40px)`, width: 'auto' } : undefined;
           return (
             <li key={item.index}>
               <button

@@ -1,43 +1,103 @@
 # MathEditor
 
-Editor de ecuaciones en el navegador: se escribe la fórmula en **LaTeX** o **AsciiMath**
-(o se dibuja a mano) y se exporta como **SVG** listo para Word, LibreOffice, PowerPoint o
-Keynote. El SVG guarda dentro el código de la ecuación, así que se puede volver a abrir
-y editar.
+**Ecuaciones editables para Word y LibreOffice, desde el navegador.**
 
-Publicado en <https://matheditor.jfcoronel.org>. Es una PWA: se puede instalar y
-funciona sin conexión una vez cargada, MathJax incluido (la fuente por defecto viene
-guardada; las demás se guardan al elegirlas con conexión).
+Se escribe la fórmula en LaTeX o AsciiMath (o se dibuja a mano) y se pega en Word,
+LibreOffice, PowerPoint o Keynote como imagen vectorial. La imagen guarda dentro su
+código, así que meses después se puede abrir el documento y seguir editando la
+ecuación. No hay que instalar nada, funciona sin conexión y es gratuito y libre.
 
-Las novedades de cada versión están en [CHANGELOG.md](CHANGELOG.md), enlazado también
-desde el número de versión del pie.
+**Úsalo en <https://matheditor.jfcoronel.org>**
+
+![Editor de ecuaciones de MathEditor: vista previa a la izquierda y código LaTeX a la derecha](docs/img/editor.png)
+
+> *English:* MathEditor is a free, open-source, browser-based equation editor. Type
+> LaTeX or AsciiMath (or draw by hand), then paste the equation into Word,
+> LibreOffice, PowerPoint or Keynote as a vector image that keeps its source code
+> inside, so it stays editable. It can also convert every `$$…$$` in a .docx/.odt
+> into images and back, and edit equations inside a document directly. Works
+> offline; the interface is available in English.
+
+## Por qué
+
+Los editores de ecuaciones de Word y LibreOffice no se entienden entre sí, MathType es
+de pago y las imágenes de fórmulas que se pegan en un documento se quedan como están:
+para cambiar una coma hay que volver a escribirla entera. MathEditor resuelve eso:
+
+- **La ecuación sigue siendo editable.** El código va dentro de la propia imagen (SVG o
+  PNG) y sobrevive a abrir y guardar en Word o LibreOffice.
+- **Sirve para cualquier programa**, en Windows, macOS o Linux: es una imagen.
+- **Documentos enteros de una vez.** Se escribe el texto con `$$…$$` y se convierte
+  todo en imágenes numeradas, o al revés.
+- **Nada sale del ordenador.** Todo se procesa en el navegador; los documentos no se
+  suben a ningún servidor.
 
 ## Qué hace
 
 - **Editor con vista previa en vivo** (CodeMirror + MathJax 4), autocompletado de
-  comandos, ejemplos, once fuentes matemáticas y tamaño en puntos.
-- **Exporta SVG y PNG** con el tamaño real en `pt`, el color y el estilo (bloque o en
-  línea) elegidos, y los metadatos para recuperar la fórmula.
-- **Copia al portapapeles** para pegar directamente: en SVG vectorial (Pages,
-  LibreOffice), en PNG (Word, LibreOffice) o en MathML (Word la convierte en ecuación
-  editable). Por qué hacen falta dos botones de imagen:
+  comandos, ejemplos, once fuentes matemáticas, tamaño en puntos, color y estilo
+  (bloque o en línea).
+- **Exporta y copia** en SVG (Pages, LibreOffice), PNG (Word, LibreOffice) o MathML
+  (Word la convierte en ecuación nativa). Por qué hacen falta dos formatos de imagen:
   [memory/portapapeles-pegado.md](memory/portapapeles-pegado.md).
-- **Recupera ecuaciones**: soltando un `.svg`, un `.png` exportado por el editor o un
-  documento (`.docx`, `.odt`, `.pptx`, `.odp`…) se extraen sus ecuaciones, en SVG o en
-  PNG, y se cargan en el editor.
-- **Convierte documentos enteros** (`.docx` y `.odt`): sustituye cada `$$…$$` (LaTeX) y
-  `$$$…$$$` (AsciiMath) por su imagen SVG en el mismo sitio, y también al revés: las
-  imágenes SVG o PNG del editor (las pegadas con Copiar → PNG, por ejemplo) vuelven a
-  ser código.
-  El resultado se guarda junto al original como `*_svg` o `*_code`.
-- **Edita ecuaciones dentro de un documento** (`.docx` y `.odt`, solo en Chrome y Edge):
-  se abre el documento, se elige la ecuación pulsándola en el propio documento (con
-  sus páginas, como en Word o Writer), se edita y se guarda en el archivo mientras se
-  escribe, sin pasar por el código. Avisa si el documento ha cambiado por
-  fuera (y lo recarga solo) y permite deshacer paso a paso.
-- **Escritura a mano**: se dibuja la ecuación y Gemini la convierte en código. Usa la
-  API key de Gemini del propio usuario, que se guarda solo en su navegador.
-- Interfaz en español e inglés, tema claro y oscuro.
+- **Recupera ecuaciones**: soltando un `.svg`, un `.png` o un documento (`.docx`,
+  `.odt`, `.pptx`, `.odp`…) se extraen sus ecuaciones y se cargan en el editor.
+- **Convierte documentos enteros** (`.docx` y `.odt`): cada `$$…$$` (LaTeX) y
+  `$$$…$$$` (AsciiMath) pasa a ser su imagen, numerada, en el mismo sitio; y las
+  imágenes vuelven a ser código. El resultado se guarda junto al original como
+  `*_svg` o `*_code`.
+- **Edita ecuaciones dentro de un documento** (`.docx` y `.odt`): se abre el
+  documento, se pulsa la ecuación en sus páginas, se edita y se guarda sola en el
+  archivo. Con navegador de ecuaciones para documentos largos, deshacer paso a paso
+  y recarga automática si el documento cambia en Word.
+- **Escritura a mano**: se dibuja la ecuación y Gemini la convierte en código, con la
+  API key de Gemini del propio usuario (se guarda solo en su navegador).
+- **Funciona sin conexión** y se puede instalar como aplicación (PWA).
+- Interfaz en español e inglés, tema claro y oscuro, disposición horizontal o
+  vertical.
+
+![Edición de las ecuaciones de un .docx: el documento con sus páginas y el navegador de ecuaciones](docs/img/documento.png)
+
+<details>
+<summary>Tema oscuro</summary>
+
+![MathEditor con el tema oscuro](docs/img/editor-oscuro.png)
+
+</details>
+
+## Cómo se usa
+
+**Una ecuación suelta.** Se escribe el código, se pulsa *Copiar* y se pega en el
+documento: *PNG* para Word, *SVG* para LibreOffice, Pages o Keynote. Para cambiarla
+más tarde, se suelta el documento (o la imagen guardada) en la zona de soltar y la
+ecuación vuelve al editor.
+
+**Un documento con muchas fórmulas.** Se escribe en Word o Writer con `$$x^2$$` donde
+vaya cada fórmula y se pulsa *Código → SVG*. Para seguir trabajando con el código se
+usa *SVG, PNG → código*.
+
+**Retocar las ecuaciones de un documento.** *Editar ecuaciones de un documento*, se
+pulsa la ecuación en la vista del documento y se edita: el archivo se actualiza
+mientras se escribe.
+
+## Navegadores
+
+Está pensado para cualquier navegador actual y se prueba sobre todo en Chrome. Dos
+funciones necesitan la File System Access API, que hoy solo tienen Chrome y Edge:
+
+- Editar ecuaciones dentro de un documento.
+- Guardar el documento convertido en la carpeta del original (en los demás se
+  descarga con el mismo nombre).
+
+## Historial de cambios y licencia
+
+Las novedades de cada versión están en [CHANGELOG.md](CHANGELOG.md), enlazado también
+desde el número de versión del pie.
+
+MathEditor es software libre con [licencia MIT](LICENSE). Usa, entre otras,
+[MathJax](https://www.mathjax.org/) y [docx-preview](https://github.com/VolodymyrBaydalka/docxjs)
+(Apache 2.0), [CodeMirror](https://codemirror.net/), [JSZip](https://stuk.github.io/jszip/)
+y [Tabler Icons](https://tabler.io/icons) (MIT).
 
 ## Desarrollo
 
@@ -91,6 +151,7 @@ src/
   i18n/                   textos en español e inglés
   data/                   ejemplos y autocompletado
 ejemplos/                 documentos de prueba para la conversión
+docs/img/                 capturas del README
 memory/                   notas de diseño y decisiones tomadas
 ```
 

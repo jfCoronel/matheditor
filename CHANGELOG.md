@@ -3,6 +3,13 @@
 Novedades de cada versión de [MathEditor](https://matheditor.jfcoronel.org). La versión
 en uso aparece en el pie de la página.
 
+## 1.0.1 — 2026-12-04
+
+- Navegador de ecuaciones: todas las miniaturas a la misma escala (las de una sola
+  línea salían al doble de tamaño).
+- Licencia MIT: MathEditor es software libre.
+- README nuevo, con capturas y explicación de uso.
+
 ## 1.0.0 — 2026-12-04
 
 Primera versión estable: lo que ya hacía la 0.12, revisado y más ligero.
