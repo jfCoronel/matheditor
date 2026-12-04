@@ -1,0 +1,31 @@
+cff-version: 1.2.0
+message: "Si usas MathEditor, cítalo así. / If you use MathEditor, please cite it as below."
+title: "MathEditor"
+type: software
+authors:
+  - given-names: "Juan Francisco"
+    family-names: "Coronel Toro"
+    alias: "jfCoronel"
+version: "1.0.1"
+date-released: "2026-12-04"
+license: MIT
+url: "https://matheditor.jfcoronel.org"
+repository-code: "https://github.com/jfCoronel/matheditor"
+abstract: >-
+  MathEditor is a free, open-source, browser-based equation editor. Equations
+  written in LaTeX or AsciiMath (or drawn by hand) are exported as SVG or PNG
+  images that keep their source code inside, so they remain editable after being
+  pasted into Word, LibreOffice, PowerPoint or Keynote. It also converts every
+  $$…$$ expression in a .docx or .odt document into numbered images and back,
+  and edits equations directly inside a document. It works offline as a
+  progressive web app.
+keywords:
+  - equation editor
+  - LaTeX
+  - AsciiMath
+  - MathJax
+  - SVG
+  - Word
+  - LibreOffice
+  - docx
+  - odt
