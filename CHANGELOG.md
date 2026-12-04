@@ -3,6 +3,16 @@
 Novedades de cada versión de [MathEditor](https://matheditor.jfcoronel.org). La versión
 en uso aparece en el pie de la página.
 
+## 1.3.0 — 2026-12-04
+
+- **Publicado en npm** como
+  [`@jfcoronel/matheditor`](https://www.npmjs.com/package/@jfcoronel/matheditor): la
+  línea de comandos y el servidor MCP se usan sin descargar el repositorio
+  (`npx @jfcoronel/matheditor …`).
+- Orden `matheditor mcp` para arrancar el servidor MCP desde el mismo paquete.
+- Las fuentes distintas de la de por defecto son opcionales en el paquete; si falta
+  una, el mensaje dice cómo instalarla.
+
 ## 1.2.0 — 2026-12-04
 
 - **Servidor MCP** (`cli/mcp.js`): las órdenes de la línea de comandos como

@@ -48,6 +48,8 @@ Uso:
                     [--name nombre] [--size pt] [--font f] [--inline]
       Una ecuación suelta, en SVG o PNG con el código dentro. Sin -o, solo
       comprueba que sea correcta y da su tamaño.
+  matheditor mcp
+      Arranca el servidor MCP (stdio) para asistentes de IA.
 
 Opciones comunes:
   --json        resultado en JSON (para scripts y asistentes de IA)
@@ -73,6 +75,8 @@ Usage:
                     [--name name] [--size pt] [--font f] [--inline]
       A single equation, as SVG or PNG with its code inside. Without -o, it only
       checks that it is valid and reports its size.
+  matheditor mcp
+      Starts the MCP server (stdio) for AI assistants.
 
 Common options:
   --json        JSON output (for scripts and AI assistants)
@@ -98,23 +102,31 @@ const commands = createCommands(lang);
 const [command, file] = positionals;
 if (values.version) { console.log(VERSION); process.exit(0); }
 if (values.help || !command) { console.log(HELP[lang]); process.exit(0); }
+// El servidor MCP, desde el mismo paquete: npx @jfcoronel/matheditor mcp
+if (command === 'mcp') {
+  if (values.lang) process.env.MATHEDITOR_LANG = lang;
+  await import('./mcp.js');
+} else {
+  await runCommand();
+}
 
-const RUN = {
-  convert: () => commands.convert(file, values),
-  revert:  () => commands.revert(file, values),
-  list:    () => commands.list(file),
-  set:     () => commands.set(file, values),
-  render:  () => commands.render(values),
-};
-
-try {
-  if (!RUN[command]) throw new UsageError(MSG[lang].unknown(command));
-  const result = await RUN[command]();
-  console.log(values.json ? JSON.stringify(result.json, null, 2) : result.text);
-  process.exit(result.exit);
-} catch (e) {
-  const error = commands.describeError(e);
-  if (values.json) console.log(JSON.stringify({ ok: false, error }, null, 2));
-  else console.error(error);
-  process.exit(1);
+async function runCommand() {
+  const RUN = {
+    convert: () => commands.convert(file, values),
+    revert:  () => commands.revert(file, values),
+    list:    () => commands.list(file),
+    set:     () => commands.set(file, values),
+    render:  () => commands.render(values),
+  };
+  try {
+    if (!RUN[command]) throw new UsageError(MSG[lang].unknown(command));
+    const result = await RUN[command]();
+    console.log(values.json ? JSON.stringify(result.json, null, 2) : result.text);
+    process.exit(result.exit);
+  } catch (e) {
+    const error = commands.describeError(e);
+    if (values.json) console.log(JSON.stringify({ ok: false, error }, null, 2));
+    else console.error(error);
+    process.exit(1);
+  }
 }

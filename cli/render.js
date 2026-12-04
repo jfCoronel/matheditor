@@ -22,6 +22,7 @@ globalThis.document      ??= window.document;
 const { makeRenderer } = await import('../src/utils/mathRender.js');
 const { equationPng }  = await import('../src/utils/svgUtils.js');
 const { setMathJaxFont } = await import('../src/utils/mathjaxFont.js');
+const { AppError } = await import('../src/utils/appError.js');
 
 // The same configuration as index.html (minus the paths: Node finds MathJax and
 // its fonts in node_modules). It starts with the default font; others are switched
@@ -70,7 +71,16 @@ export async function createNodeRenderer({ font = '' } = {}) {
     font,
     typeset: (source, mode, display) => exclusive(async () => {
       if (font !== activeFont) {
-        await setMathJaxFont(font, MJ);
+        try {
+          await setMathJaxFont(font, MJ);
+        } catch (e) {
+          // Las fuentes que no son la de por defecto son opcionales en el paquete de npm
+          if (/Cannot find (package|module)|Can't load/.test(e.message)) {
+            const short = font.replace(/^mathjax-/, '');
+            throw new AppError('font-missing', { font: short, pkg: `@mathjax/mathjax-${short}-font` });
+          }
+          throw e;
+        }
         activeFont = font;
       }
       const fn = mode === 'asciimath' ? MJ.asciimath2svgPromise : MJ.tex2svgPromise;

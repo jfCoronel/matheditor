@@ -100,6 +100,17 @@ se siguen editando en la web. Está pensado también para que lo use una IA (Cla
 Code, por ejemplo): con `--json` todo sale como JSON, y cada fórmula que falla trae el
 mensaje de error real de MathJax.
 
+Está publicado en npm como
+[`@jfcoronel/matheditor`](https://www.npmjs.com/package/@jfcoronel/matheditor), así que no
+hace falta descargar este repositorio:
+
+```sh
+npx @jfcoronel/matheditor convert informe.docx                 # o: npm install -g @jfcoronel/matheditor
+claude mcp add matheditor -- npx -y @jfcoronel/matheditor mcp  # el servidor MCP en Claude Code
+```
+
+Desde el repositorio se usa igual con `node cli/matheditor.js`:
+
 ```sh
 npm install                                    # una vez, en este repositorio
 node cli/matheditor.js convert informe.docx    # $$…$$ → imágenes: informe_svg.docx
@@ -160,6 +171,11 @@ En **Claude Desktop**, en *Ajustes → Desarrollador → Editar configuración*
 Si Claude Desktop no encuentra `node`, se pone su ruta completa (la que da
 `which node`). `MATHEDITOR_LANG` elige el idioma de los mensajes (`es` o `en`). Con
 las rutas de los documentos, mejor absolutas.
+
+El paquete de npm se genera con `npm run build:npm` ([npm/build.js](npm/build.js)): junta el
+código de `cli/` y `src/utils` en `npm/dist/` y copia la versión y las dependencias de este
+`package.json`. Lleva MathJax con la fuente por defecto; las otras diez son opcionales. Para
+publicarlo, desde `npm/`: `npm publish --access public`.
 
 El código está en [cli/](cli/): [commands.js](cli/commands.js) tiene las órdenes,
 que usan tanto [matheditor.js](cli/matheditor.js) (terminal) como [mcp.js](cli/mcp.js)
