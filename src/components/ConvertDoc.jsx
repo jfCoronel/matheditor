@@ -1,9 +1,5 @@
 import { useRef, useState } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
-import { convertDocx } from '../utils/docxInject';
-import { convertOdt } from '../utils/odtInject';
-import { revertDocx } from '../utils/docxRevert';
-import { revertOdt } from '../utils/odtRevert';
 import { createMathRenderer } from '../utils/mathRender';
 import { pickDocument, saveDocument, outputName } from '../utils/docFile';
 import { Icon } from './Icon';
@@ -13,8 +9,15 @@ import { errorText } from '../utils/appError';
 // the way back. The suffix is part of the contract with the user, not a label:
 // it stays in English in both languages so the two files are always recognisable.
 const DIRECTIONS = {
-  svg:  { suffix: '_svg',  needsMathJax: true,  run: { docx: convertDocx, odt: convertOdt } },
-  code: { suffix: '_code', needsMathJax: false, run: { docx: revertDocx,  odt: revertOdt  } },
+// The converters (and JSZip with them) load the first time they are used, not with the app
+  svg:  { suffix: '_svg',  needsMathJax: true,  run: {
+    docx: async (...a) => (await import('../utils/docxInject')).convertDocx(...a),
+    odt:  async (...a) => (await import('../utils/odtInject')).convertOdt(...a),
+  } },
+  code: { suffix: '_code', needsMathJax: false, run: {
+    docx: async (...a) => (await import('../utils/docxRevert')).revertDocx(...a),
+    odt:  async (...a) => (await import('../utils/odtRevert')).revertOdt(...a),
+  } },
 };
 
 export function ConvertDoc({ mjReady, font, onStatus, onEditDoc, editBusy }) {

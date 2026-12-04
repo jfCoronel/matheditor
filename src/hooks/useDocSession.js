@@ -1,6 +1,10 @@
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { pickDocument, HAS_FILE_PICKERS } from '../utils/docFile';
-import { docKind, listDocEquations, updateDocEquation, findSameEquation } from '../utils/docEdit';
+// docEdit (and JSZip) loads when the first document opens, not with the app
+let docEditModule = null;
+const docEdit = async () => (docEditModule ??= await import('../utils/docEdit'));
+const listDocEquations  = async (...a) => (await docEdit()).listDocEquations(...a);
+const updateDocEquation = async (...a) => (await docEdit()).updateDocEquation(...a);
 import { idbGet, idbSet, idbDel } from '../utils/idb';
 import { errorText } from '../utils/appError';
 
@@ -86,6 +90,7 @@ export function useDocSession({ t, setStatus, buildEquation }) {
   // Lee el archivo y su lista de ecuaciones
   async function load(handle) {
     const file  = await handle.getFile();
+    const { docKind } = await docEdit();
     const kind  = docKind(file.name);
     const bytes = new Uint8Array(await file.arrayBuffer());
     return { file, kind, bytes, equations: kind ? await listDocEquations(bytes, kind) : [] };
@@ -206,7 +211,8 @@ export function useDocSession({ t, setStatus, buildEquation }) {
   // Lo que se ha leído pasa a ser el punto de partida, también para deshacer: si
   // no, «Deshacer» borraría lo que se haya hecho fuera (en Word) desde entonces.
   function reloaded(s, file, bytes, equations) {
-    const index = findSameEquation(s.equations.find(e => e.index === s.index), equations);
+    // Ya cargado: equations sale de listDocEquations
+    const index = docEditModule.findSameEquation(s.equations.find(e => e.index === s.index), equations);
     const next = { ...fresh(s.handle, file, s.kind, bytes, equations, index) };
     update(next);
     return index;

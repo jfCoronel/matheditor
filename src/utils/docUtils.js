@@ -1,4 +1,3 @@
-import JSZip from 'jszip';
 import { parseSvgForLatex, parsePngForLatex } from './svgLoader';
 import { AppError } from './appError';
 
@@ -29,6 +28,8 @@ export async function extractSvgsFromDoc(file) {
   const dir = MEDIA_DIR[extOf(file.name)];
   if (!dir) throw new AppError('unsupported-format', { ext: extOf(file.name) });
 
+  // JSZip solo al abrir un documento: no va en el bundle principal
+  const { default: JSZip } = await import('jszip');
   const zip = await JSZip.loadAsync(file);
   const svgs = [];
   const pngs = [];

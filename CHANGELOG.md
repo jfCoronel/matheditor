@@ -1,0 +1,112 @@
+# Historial de cambios
+
+Novedades de cada versión de [MathEditor](https://matheditor.jfcoronel.org). La versión
+en uso aparece en el pie de la página.
+
+## 1.0.0 — 2026-12-04
+
+Primera versión estable: lo que ya hacía la 0.12, revisado y más ligero.
+
+- Arranca más deprisa: lo que solo se usa a veces (escritura a mano, conversión y
+  edición de documentos, visor) se carga al usarlo, y las librerías van aparte, así
+  que una versión nueva solo descarga el código que cambia.
+- MathJax 4.1.3 y dependencias al día.
+- Este historial, enlazado desde el pie.
+
+## 0.12.0 — 2026-12-04
+
+- Cambiar de fuente ya no recarga la página, tampoco al abrir una ecuación guardada
+  con otra fuente. Al editar un documento, el cambio de fuente se guarda en él.
+- Conversión de documentos: las fórmulas con error ya no gastan número, la
+  numeración queda sin huecos.
+- Los mensajes de error salen en el idioma de la interfaz, también el comentario que
+  se deja en el documento junto a una fórmula con error.
+
+## 0.11.0 — 2026-12-04
+
+- **Funciona sin conexión**, MathJax incluido. La fuente por defecto viene guardada;
+  las demás se guardan al elegirlas con conexión.
+- Con un documento abierto, el visor (o la lista de ecuaciones) está siempre a la
+  vista. Al pulsar una ecuación, el cursor va al campo Fuente y la página sube hasta
+  él; al guardar solo cambia la imagen de esa ecuación.
+- **Navegador de ecuaciones** en los documentos largos: lleva a cada una y la
+  resalta, con su página, una miniatura y un buscador.
+- Disposición horizontal (imagen a la izquierda, código a la derecha) o vertical,
+  con un botón en la cabecera. El código largo se parte en líneas.
+
+## 0.10.0 — 2026-12-03
+
+- En `.docx` y `.odt` la ecuación se elige pulsándola en el propio documento, con
+  sus páginas numeradas como en Word o Writer. La lista queda para el resto de
+  formatos.
+- Botones de documentos reordenados: primero editar, después el conversor.
+
+## 0.9.0 — 2026-12-03
+
+- **Editar ecuaciones dentro de un documento** (`.docx` y `.odt`, en Chrome y Edge):
+  se elige la ecuación, se edita y se guarda sola en el original mientras se escribe.
+- Si el documento cambia por fuera (en Word, por ejemplo) se recarga solo y se sigue
+  con la misma ecuación.
+- Deshacer paso a paso, y la sesión se puede reanudar tras recargar la página.
+
+## 0.8.2 — 2026-12-03
+
+- Selector de color igual en todos los sistemas, con paleta propia y «Otro color…».
+- «SVG, PNG → código» recupera también las ecuaciones pegadas como PNG en los
+  documentos.
+
+## 0.8.1 — 2026-12-03
+
+- El PNG exportado guarda el código de la ecuación: se puede abrir suelto o desde un
+  documento y volver a editar.
+- Descargar y Copiar con un desplegable de formato, en una sola línea.
+
+## 0.8.0 — 2026-12-02
+
+- **Copiar al portapapeles** en SVG (Pages, LibreOffice), PNG (Word, LibreOffice) o
+  MathML (Word la convierte en ecuación editable).
+- Descarga en PNG.
+- Color y estilo (bloque o en línea) de la ecuación.
+
+## 0.7.1 — 2026-11-05
+
+- Botón para copiar el código LaTeX o AsciiMath.
+
+## 0.7.0 — 2026-11-05
+
+- **Escritura a mano**: se dibuja la ecuación y Gemini la convierte en código, con la
+  API key del propio usuario.
+
+## 0.6.1 — 2026-09-15
+
+- Las ecuaciones con paréntesis grandes ya no se dan por erróneas al convertir.
+
+## 0.6.0 — 2026-09-15
+
+- Conversión de vuelta: las imágenes de un documento vuelven a ser `$$…$$`.
+- El resultado se guarda junto al original, como `*_svg` o `*_code`.
+
+## 0.5.0 — 2026-09-14
+
+- **Conversión de documentos** (`.docx` y `.odt`): cada `$$…$$` (LaTeX) y `$$$…$$$`
+  (AsciiMath) se sustituye por su imagen SVG, numerada. Las fórmulas con error
+  quedan marcadas con un comentario.
+
+## 0.4.0 — 2026-07-29
+
+- Nombre de la ecuación, guardado en el SVG.
+
+## 0.3.0 — 2026-06-05
+
+- Recuerda la fuente y el tamaño, y se pueden soltar varios archivos a la vez.
+
+## 0.2.x — 2026-05-19 a 2026-06-05
+
+- MathJax 4.1 y sus fuentes matemáticas.
+- Botones sobre la imagen y atajo Cmd/Ctrl+S para descargar.
+- Se puede instalar como aplicación (PWA).
+
+## 0.1 — 2026-05-08 a 2026-05-12
+
+- Primeras versiones: editor de LaTeX con vista previa y exportación a SVG,
+  AsciiMath, CodeMirror, tamaño del texto, tema claro y oscuro, inglés y español.

@@ -71,6 +71,7 @@ export const translations = {
     // ConvertDoc
     convertSectionTitle: 'Documentos',
     convertGroupLabel: 'Convertir',
+    changelogTitle: 'Historial de cambios',
     docEditButton: 'Editar ecuaciones de un documento',
     docEditButtonTitle: 'Abre un .docx o .odt con las ecuaciones ya convertidas en imagen, edita una y guárdala en el mismo documento. Cierra antes el documento en Word o LibreOffice',
     docEditUnsupported: 'Editar dentro del documento necesita Chrome o Edge',
@@ -288,6 +289,7 @@ export const translations = {
     // ConvertDoc
     convertSectionTitle: 'Documents',
     convertGroupLabel: 'Convert',
+    changelogTitle: 'Changelog',
     docEditButton: 'Edit equations in a document',
     docEditButtonTitle: 'Open a .docx or .odt whose equations are already images, edit one and save it into the same document. Close the document in Word or LibreOffice first',
     docEditUnsupported: 'Editing inside a document needs Chrome or Edge',

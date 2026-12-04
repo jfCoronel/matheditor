@@ -7,6 +7,20 @@ import { mathjaxPlugin, precacheEntries } from './build/mathjax.js';
 const { version } = JSON.parse(readFileSync('./package.json', 'utf-8'));
 
 export default defineConfig(async () => ({
+  build: {
+    rolldownOptions: {
+      output: {
+        // Las librerías en trozos propios: cambian poco, así que una versión nueva
+        // de la app solo descarga su propio código
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: 'codemirror', test: /node_modules[\\/](@codemirror|@lezer|@uiw|codemirror|style-mod|w3c-keyname|crelt)/ },
+          ],
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     mathjaxPlugin(),

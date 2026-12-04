@@ -1,4 +1,4 @@
-import { useRef, useMemo, useEffect, useState } from 'react';
+import { useRef, useMemo, useEffect, useState, lazy, Suspense } from 'react';
 import { useLanguage } from '../i18n/LanguageContext';
 import CodeMirror from '@uiw/react-codemirror';
 import { StreamLanguage } from '@codemirror/language';
@@ -12,8 +12,10 @@ import { EXAMPLES, ASCII_EXAMPLES } from '../data/examples';
 import { makeLatexCompletionSource } from '../data/latexCompletions';
 import { makeAsciimathCompletionSource } from '../data/asciimathCompletions';
 import { asciimathLanguage } from '../data/asciimathMode';
-import { HandwritingPanel } from './HandwritingPanel';
 import { Icon } from './Icon';
+
+// El panel de escritura a mano se carga al abrirlo
+const HandwritingPanel = lazy(() => import('./HandwritingPanel').then(m => ({ default: m.HandwritingPanel })));
 
 const bracketStyle = { tag: t.bracket, color: '#CB4B16', fontWeight: '600' };
 
@@ -197,11 +199,13 @@ export function LatexInput({ value, onChange, onRender, inputMode, onModeChange,
         placeholder={placeholder}
       />
       {handwriting && (
+        <Suspense fallback={null}>
         <HandwritingPanel
           inputMode={inputMode}
           onAccept={code => { handleExample(code); focusEditor(); }}
           onClose={() => setHandwriting(false)}
         />
+        </Suspense>
       )}
     </div>
   );

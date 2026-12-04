@@ -9,6 +9,9 @@ Publicado en <https://matheditor.jfcoronel.org>. Es una PWA: se puede instalar y
 funciona sin conexión una vez cargada, MathJax incluido (la fuente por defecto viene
 guardada; las demás se guardan al elegirlas con conexión).
 
+Las novedades de cada versión están en [CHANGELOG.md](CHANGELOG.md), enlazado también
+desde el número de versión del pie.
+
 ## Qué hace
 
 - **Editor con vista previa en vivo** (CodeMirror + MathJax 4), autocompletado de
@@ -56,13 +59,17 @@ puede probar en jsdom: ver [memory/como-probar-sin-tests.md](memory/como-probar-
 MathJax y sus fuentes se sirven desde la propia web, no desde un CDN: salen de los
 paquetes de npm (`mathjax` y `@mathjax/*`, versiones fijadas) y los copia al build
 [build/mathjax.js](build/mathjax.js), que también decide qué se guarda al instalar la
-app para que funcione sin conexión. El resto va en el bundle.
+app para que funcione sin conexión. El resto va en el bundle, en trozos: React y
+CodeMirror aparte ([vite.config.js](vite.config.js)), y lo que no hace falta al
+arrancar (escritura a mano, conversión y edición de documentos, visores) se carga con
+`import()` la primera vez que se usa.
 
 ### Despliegue
 
 Cada push a `main` compila y publica en GitHub Pages
 ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)). El dominio está en
-`public/CNAME`. La versión que aparece en el pie sale de `package.json`.
+`public/CNAME`. La versión que aparece en el pie sale de `package.json`; al publicar
+una versión nueva, se añade su entrada a [CHANGELOG.md](CHANGELOG.md).
 
 ## Estructura
 
