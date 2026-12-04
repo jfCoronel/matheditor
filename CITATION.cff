@@ -6,9 +6,12 @@ authors:
   - given-names: "Juan Francisco"
     family-names: "Coronel Toro"
     alias: "jfCoronel"
+    orcid: "https://orcid.org/0000-0002-7732-1334"
 version: "1.0.1"
 date-released: "2026-12-04"
 license: MIT
+# DOI de todas las versiones (concept DOI): siempre lleva a la última
+doi: "10.5281/zenodo.24825163"
 url: "https://matheditor.jfcoronel.org"
 repository-code: "https://github.com/jfCoronel/matheditor"
 abstract: >-

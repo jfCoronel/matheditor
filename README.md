@@ -1,5 +1,8 @@
 # MathEditor
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24825163.svg)](https://doi.org/10.5281/zenodo.24825163)
+[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue.svg)](LICENSE)
+
 **Ecuaciones editables para Word y LibreOffice, desde el navegador.**
 
 Se escribe la fórmula en LaTeX o AsciiMath (o se dibuja a mano) y se pega en Word,
@@ -89,10 +92,14 @@ funciones necesitan la File System Access API, que hoy solo tienen Chrome y Edge
 - Guardar el documento convertido en la carpeta del original (en los demás se
   descarga con el mismo nombre).
 
-## Historial de cambios y licencia
+## Historial de cambios, cita y licencia
 
 Las novedades de cada versión están en [CHANGELOG.md](CHANGELOG.md), enlazado también
 desde el número de versión del pie.
+
+Para citarlo: Coronel Toro, J. F. *MathEditor* [software].
+<https://doi.org/10.5281/zenodo.24825163>. El DOI lleva siempre a la última versión;
+GitHub ofrece la cita en APA y BibTeX en «Cite this repository» ([CITATION.cff](CITATION.cff)).
 
 MathEditor es software libre con [licencia MIT](LICENSE). Usa, entre otras,
 [MathJax](https://www.mathjax.org/) y [docx-preview](https://github.com/VolodymyrBaydalka/docxjs)
