@@ -323,7 +323,7 @@ export async function tagDocxForViewer(data) {
 // sin nada escrito desde el salto anterior.
 function dropDoubleBreaks(doc) {
   let content = false;
-  for (const el of Array.from(doc.getElementsByTagNameNS(NS.w, '*'))) {
+  for (const el of findAll(doc, NS.w, '*')) {
     switch (el.localName) {
       case 't':       if (el.textContent.trim()) content = true; break;
       case 'drawing': content = true; break;

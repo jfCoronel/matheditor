@@ -7,7 +7,7 @@ import JSZip from 'jszip';
 import { wrapFormula } from './docxMath.js';
 import { parseImageForLatex } from './svgLoader.js';
 import { ODF, textNodes } from './odtInject.js';
-import { parseXml, serialize, findAll } from './xmlUtils.js';
+import { parseXml, serialize, findAll, elements } from './xmlUtils.js';
 import { AppError } from './appError.js';
 
 const CONTENT  = 'content.xml';
@@ -45,7 +45,7 @@ export function liveHrefs(docs) {
   const used = new Set();
   for (const doc of docs) {
     if (!doc) continue;
-    for (const el of Array.from(doc.getElementsByTagName('*'))) {
+    for (const el of elements(doc)) {
       const href = el.getAttributeNS?.(ODF.xlink, 'href');
       if (href) used.add(partPath(href));
     }

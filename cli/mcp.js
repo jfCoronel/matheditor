@@ -63,6 +63,20 @@ async function respond(task) {
   }
 }
 
+// Una llamada cada vez por documento. Los asistentes lanzan a veces varias a la vez
+// sobre el mismo archivo, y cada set_equation lo lee entero y lo reescribe: sin
+// esperar su turno, la última en acabar borraría los cambios de las demás (y un
+// list_equations podría leer el archivo a medio escribir). Las de documentos
+// distintos siguen en paralelo.
+const queues = new Map();
+function oneAtATime(path, task) {
+  const prev = queues.get(path) ?? Promise.resolve();
+  const run  = prev.then(task);           // respond() no rechaza nunca
+  queues.set(path, run);
+  run.then(() => { if (queues.get(path) === run) queues.delete(path); });
+  return run;
+}
+
 // ------------------------------------------------------------------ tools
 
 const server = new McpServer({ name: 'matheditor', version: VERSION }, { instructions: INSTRUCTIONS });
@@ -79,7 +93,7 @@ server.registerTool('convert_document', {
     font:   styleSchema.font,
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-}, ({ path, output, font }) => respond(() => commands.convert(expand(path), { output: expand(output), font })));
+}, ({ path, output, font }) => oneAtATime(expand(path), () => respond(() => commands.convert(expand(path), { output: expand(output), font }))));
 
 server.registerTool('revert_document', {
   title: 'Turn equation images back into $$…$$ code',
@@ -90,7 +104,7 @@ server.registerTool('revert_document', {
     output: z.string().optional().describe('Where to write the result (default: <name>_code.<ext> beside it)'),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-}, ({ path, output }) => respond(() => commands.revert(expand(path), { output: expand(output) })));
+}, ({ path, output }) => oneAtATime(expand(path), () => respond(() => commands.revert(expand(path), { output: expand(output) }))));
 
 server.registerTool('list_equations', {
   title: 'List the equations in a document',
@@ -98,7 +112,7 @@ server.registerTool('list_equations', {
     + 'set_equation), name, mode (tex or asciimath), source code, display or inline, size and font.',
   inputSchema: { path: z.string().describe('Absolute path of the .docx or .odt document') },
   annotations: { readOnlyHint: true, openWorldHint: false },
-}, ({ path }) => respond(() => commands.list(expand(path))));
+}, ({ path }) => oneAtATime(expand(path), () => respond(() => commands.list(expand(path)))));
 
 server.registerTool('set_equation', {
   title: 'Change one equation in a document',
@@ -113,7 +127,7 @@ server.registerTool('set_equation', {
     output: z.string().optional().describe('Write the result here instead of modifying the document'),
   },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-}, args => respond(() => commands.set(expand(args.path), { ...args, output: expand(args.output) })));
+}, args => oneAtATime(expand(args.path), () => respond(() => commands.set(expand(args.path), { ...args, output: expand(args.output) }))));
 
 server.registerTool('render_equation', {
   title: 'Typeset a single equation',

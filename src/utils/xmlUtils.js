@@ -40,4 +40,21 @@ export function makeFragmentParser(nsMap) {
 export const childrenNS = (el, ns, name) =>
   Array.from(el.childNodes).filter(n => n.nodeType === 1 && n.namespaceURI === ns && n.localName === name);
 
-export const findAll = (root, ns, name) => Array.from(root.getElementsByTagNameNS(ns, name));
+// Every element under root (not root itself), in document order. The tree is
+// walked by hand: in jsdom (the command line and the MCP server) Array.from over
+// an HTMLCollection is quadratic, since each indexed read goes through a proxy
+// that walks the collection, and a 7 MB document.xml never finished.
+export function elements(root) {
+  const out = [];
+  for (let n = root.firstElementChild; n; ) {
+    out.push(n);
+    if (n.firstElementChild) { n = n.firstElementChild; continue; }
+    while (n !== root && !n.nextElementSibling) n = n.parentNode;
+    n = n === root ? null : n.nextElementSibling;
+  }
+  return out;
+}
+
+// Like getElementsByTagNameNS, as an array; name '*' matches any element of ns.
+export const findAll = (root, ns, name) =>
+  elements(root).filter(e => e.namespaceURI === ns && (name === '*' || e.localName === name));

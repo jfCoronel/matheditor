@@ -12,7 +12,7 @@ import JSZip from 'jszip';
 import { wrapFormula } from './docxMath.js';
 import { parseImageForLatex } from './svgLoader.js';
 import { NS } from './ooxml.js';
-import { parseXml, serialize, findAll } from './xmlUtils.js';
+import { parseXml, serialize, findAll, elements } from './xmlUtils.js';
 import { AppError } from './appError.js';
 
 const XML_NS   = 'http://www.w3.org/XML/1998/namespace';
@@ -67,7 +67,7 @@ function textRun(doc, text) {
 // Every r:id / r:embed still present anywhere in the body after the surgery.
 export function liveRelIds(doc) {
   const used = new Set();
-  for (const el of Array.from(doc.getElementsByTagName('*'))) {
+  for (const el of elements(doc)) {
     for (const a of Array.from(el.attributes)) {
       if (a.namespaceURI === NS.r) used.add(a.value);
     }

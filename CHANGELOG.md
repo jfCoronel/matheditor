@@ -3,6 +3,14 @@
 Novedades de cada versión de [MathEditor](https://matheditor.jfcoronel.org). La versión
 en uso aparece en el pie de la página.
 
+## 1.3.1 — 2026-12-09
+
+- **Documentos grandes** en la línea de comandos y el servidor MCP: cambiar una
+  ecuación de un documento con 7 MB de texto interno tardaba más de diez minutos y
+  ahora tarda unos ocho segundos. Listar las ecuaciones también es más rápido.
+- El servidor MCP atiende las llamadas sobre un mismo documento de una en una: si un
+  asistente cambia varias ecuaciones a la vez, ya no se pierde ninguno de los cambios.
+
 ## 1.3.0 — 2026-12-04
 
 - **Publicado en npm** como

@@ -21,6 +21,7 @@ const call = async (name, args) => {
 beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'matheditor-mcp-'));
   copyFileSync(join(EJEMPLOS, 'Ejemplo_word_code.docx'), join(dir, 'doc_code.docx'));
+  copyFileSync(join(EJEMPLOS, 'Ejemplo_word_svg.docx'), join(dir, 'varias.docx'));
   client = new Client({ name: 'test', version: '1.0.0' });
   await client.connect(new StdioClientTransport({
     command: process.execPath, args: [SERVER], env: { ...process.env, MATHEDITOR_LANG: 'es' },
@@ -59,6 +60,15 @@ describe('servidor MCP', () => {
 
     const rev = await call('revert_document', { path: join(dir, 'doc_svg.docx') });
     expect(rev.json.restored).toBe(5);
+  }, 60000);
+
+  it('varias set_equation a la vez sobre el mismo documento no se pisan', async () => {
+    const path = join(dir, 'varias.docx');
+    const nuevas = ['a_1', 'b_2', 'c_3', 'd_4'];
+    const r = await Promise.all(nuevas.map((latex, i) => call('set_equation', { path, eq: i + 1, latex })));
+    expect(r.every(x => !x.isError)).toBe(true);
+    const codes = (await call('list_equations', { path })).json.equations.map(e => e.code);
+    expect(codes.slice(0, 4)).toEqual(nuevas);
   }, 60000);
 
   it('render_equation devuelve la imagen, o el error de MathJax', async () => {
