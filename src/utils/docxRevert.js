@@ -12,7 +12,7 @@ import JSZip from 'jszip';
 import { wrapFormula } from './docxMath.js';
 import { parseImageForLatex } from './svgLoader.js';
 import { NS } from './ooxml.js';
-import { parseXml, serialize, findAll, elements } from './xmlUtils.js';
+import { parseXml, serialize, findAll, elements, NO_FOLDERS } from './xmlUtils.js';
 import { AppError } from './appError.js';
 
 const XML_NS   = 'http://www.w3.org/XML/1998/namespace';
@@ -146,8 +146,8 @@ export async function revertDocx(file, { onProgress, outputType = 'blob' } = {})
     if (gone.has(r.getAttribute('Id'))) r.parentNode.removeChild(r);
   }
 
-  zip.file(DOC_PART, serialize(doc));
-  zip.file(RELS,     serialize(relsDoc));
+  zip.file(DOC_PART, serialize(doc), NO_FOLDERS);
+  zip.file(RELS,     serialize(relsDoc), NO_FOLDERS);
 
   const blob = await zip.generateAsync({
     type: outputType,

@@ -1,7 +1,7 @@
 import JSZip from 'jszip';
 import { planParagraph, createNamer } from './docxMath.js';
 import { parseSvgForLatex } from './svgLoader.js';
-import { escapeXml, parseXml, serialize, findAll, makeFragmentParser } from './xmlUtils.js';
+import { escapeXml, parseXml, serialize, findAll, makeFragmentParser, NO_FOLDERS } from './xmlUtils.js';
 import { AppError } from './appError.js';
 
 export const ODF = {
@@ -254,15 +254,15 @@ export async function convertOdt(file, { render, onProgress, outputType = 'blob'
   const stylesEl = automaticStyles(doc);
   for (const n of parseFragment(styleXml(), doc)) stylesEl.appendChild(n);
 
-  for (const m of media) zip.file(m.path, m.data);
+  for (const m of media) zip.file(m.path, m.data, NO_FOLDERS);
 
   const manifest = zip.file(MANIFEST);
   if (manifest) {
     const mDoc = parseXml(await manifest.async('string'));
     for (const m of media) addManifestEntry(mDoc, m.path, 'image/svg+xml');
-    zip.file(MANIFEST, serialize(mDoc));
+    zip.file(MANIFEST, serialize(mDoc), NO_FOLDERS);
   }
-  zip.file(CONTENT, serialize(doc));
+  zip.file(CONTENT, serialize(doc), NO_FOLDERS);
 
   // The mimetype entry must stay uncompressed for the package to be recognised.
   const mimetype = zip.file('mimetype');

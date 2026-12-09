@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { planParagraph, createNamer } from './docxMath.js';
 import { parseSvgForLatex } from './svgLoader.js';
 import { NS, SVG_EXT_URI, DPI_EXT_URI, parseFragment, halfPointsToPt, ptToEmu } from './ooxml.js';
-import { escapeXml, parseXml, serialize, childrenNS, findAll } from './xmlUtils.js';
+import { escapeXml, parseXml, serialize, childrenNS, findAll, NO_FOLDERS } from './xmlUtils.js';
 import { AppError } from './appError.js';
 
 const XML_NS   = 'http://www.w3.org/XML/1998/namespace';
@@ -305,7 +305,7 @@ export async function convertDocx(file, { render, onProgress, outputType = 'blob
   }
 
   // 4. Package parts.
-  for (const m of media) zip.file(m.path, m.data);
+  for (const m of media) zip.file(m.path, m.data, NO_FOLDERS);
 
   const extensions = media.length ? ['svg', 'png'] : [];
   const overrides  = [];
@@ -322,7 +322,7 @@ export async function convertDocx(file, { render, onProgress, outputType = 'blob
       if (shift) retargetComment(doc, c.id, id);
       cDoc.documentElement.appendChild(parseFragment(commentXml(id, c.text), cDoc)[0]);
     }
-    zip.file(COMMENTS, serialize(cDoc));
+    zip.file(COMMENTS, serialize(cDoc), NO_FOLDERS);
 
     if (!existing) {
       addRelationship(relsDoc, newRid(), REL_TYPE.comments, 'comments.xml');
@@ -332,9 +332,9 @@ export async function convertDocx(file, { render, onProgress, outputType = 'blob
 
   const ctDoc = parseXml(await zip.file(TYPES).async('string'));
   ensureContentTypes(ctDoc, extensions, overrides);
-  zip.file(TYPES, serialize(ctDoc));
-  zip.file(RELS,  serialize(relsDoc));
-  zip.file(DOC_PART, serialize(doc));
+  zip.file(TYPES, serialize(ctDoc), NO_FOLDERS);
+  zip.file(RELS,  serialize(relsDoc), NO_FOLDERS);
+  zip.file(DOC_PART, serialize(doc), NO_FOLDERS);
 
   const blob = await zip.generateAsync({
     type: outputType,

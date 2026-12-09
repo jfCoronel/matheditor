@@ -3,6 +3,13 @@
 Novedades de cada versión de [MathEditor](https://matheditor.jfcoronel.org). La versión
 en uso aparece en el pie de la página.
 
+## 1.3.2 — 2026-12-09
+
+- Los documentos que escribe MathEditor (al convertir, al devolver a código y al
+  cambiar una ecuación) ya no llevan entradas de carpeta dentro del archivo
+  (`word/`, `word/media/`…). Word no las escribe, y un lector estricto podría
+  quejarse.
+
 ## 1.3.1 — 2026-12-09
 
 - **Documentos grandes** en la línea de comandos y el servidor MCP: cambiar una

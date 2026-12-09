@@ -7,7 +7,7 @@ import JSZip from 'jszip';
 import { wrapFormula } from './docxMath.js';
 import { parseImageForLatex } from './svgLoader.js';
 import { ODF, textNodes } from './odtInject.js';
-import { parseXml, serialize, findAll, elements } from './xmlUtils.js';
+import { parseXml, serialize, findAll, elements, NO_FOLDERS } from './xmlUtils.js';
 import { AppError } from './appError.js';
 
 const CONTENT  = 'content.xml';
@@ -114,10 +114,10 @@ export async function revertOdt(file, { onProgress, outputType = 'blob' } = {}) 
     for (const e of findAll(mDoc.documentElement, ODF.manifest, 'file-entry')) {
       if (gone.has(e.getAttributeNS(ODF.manifest, 'full-path'))) e.parentNode.removeChild(e);
     }
-    zip.file(MANIFEST, serialize(mDoc));
+    zip.file(MANIFEST, serialize(mDoc), NO_FOLDERS);
   }
 
-  zip.file(CONTENT, serialize(doc));
+  zip.file(CONTENT, serialize(doc), NO_FOLDERS);
 
   // The mimetype entry must stay uncompressed for the package to be recognised.
   const mimetype = zip.file('mimetype');

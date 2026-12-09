@@ -58,3 +58,8 @@ export function elements(root) {
 // Like getElementsByTagNameNS, as an array; name '*' matches any element of ns.
 export const findAll = (root, ns, name) =>
   elements(root).filter(e => e.namespaceURI === ns && (name === '*' || e.localName === name));
+
+// Options for zip.file() when adding a part. JSZip adds an entry for each folder
+// on the path (word/, word/media/…) unless told not to; Word and LibreOffice never
+// write them, and a strict reader may complain.
+export const NO_FOLDERS = { createFolders: false };

@@ -15,7 +15,7 @@ import JSZip from 'jszip';
 import { parseImageForLatex } from './svgLoader.js';
 import { pickerItem } from './docUtils.js';
 import { NS, SVG_EXT_URI, ptToEmu } from './ooxml.js';
-import { parseXml, serialize, childrenNS, findAll } from './xmlUtils.js';
+import { parseXml, serialize, childrenNS, findAll, NO_FOLDERS } from './xmlUtils.js';
 import { relationships, partPath as docxPart, ancestorRun, blipRefs, liveRelIds } from './docxRevert.js';
 import { nextRelId, addRelationship, ensureContentTypes, safeName } from './docxInject.js';
 import { ODF, addManifestEntry } from './odtInject.js';
@@ -160,8 +160,8 @@ async function updateDocx(zip, index, eq) {
   const newRid = nextRelId(relsDoc);
   const svgRid = newRid();
   const pngRid = newRid();
-  zip.file(`word/media/${base}.svg`, eq.svg);
-  zip.file(`word/media/${base}.png`, eq.png);
+  zip.file(`word/media/${base}.svg`, eq.svg, NO_FOLDERS);
+  zip.file(`word/media/${base}.png`, eq.png, NO_FOLDERS);
   addRelationship(relsDoc, svgRid, IMAGE_REL, `media/${base}.svg`);
   addRelationship(relsDoc, pngRid, IMAGE_REL, `media/${base}.png`);
 
@@ -210,9 +210,9 @@ async function updateDocx(zip, index, eq) {
 
   const ctDoc = parseXml(await requireEntry(zip, DOCX.types).async('string'));
   ensureContentTypes(ctDoc, ['svg', 'png'], []);
-  zip.file(DOCX.types, serialize(ctDoc));
-  zip.file(DOCX.rels,  serialize(relsDoc));
-  zip.file(DOCX.doc,   serialize(doc));
+  zip.file(DOCX.types, serialize(ctDoc), NO_FOLDERS);
+  zip.file(DOCX.rels,  serialize(relsDoc), NO_FOLDERS);
+  zip.file(DOCX.doc,   serialize(doc), NO_FOLDERS);
 }
 
 function aloneInParagraph(run, drawing) {
@@ -256,7 +256,7 @@ async function updateOdt(zip, index, eq) {
 
   const base = freeBase(zip, 'Pictures/', baseFor(eq), ['svg']);
   const href = `Pictures/${base}.svg`;
-  zip.file(href, eq.svg);
+  zip.file(href, eq.svg, NO_FOLDERS);
 
   const img = doc.createElementNS(ODF.draw, 'draw:image');
   img.setAttributeNS(ODF.xlink, 'xlink:href', href);
@@ -283,9 +283,9 @@ async function updateOdt(zip, index, eq) {
       if (gone.has(e.getAttributeNS(ODF.manifest, 'full-path'))) e.parentNode.removeChild(e);
     }
     addManifestEntry(mDoc, href, 'image/svg+xml');
-    zip.file(ODT.manifest, serialize(mDoc));
+    zip.file(ODT.manifest, serialize(mDoc), NO_FOLDERS);
   }
-  zip.file(ODT.content, serialize(doc));
+  zip.file(ODT.content, serialize(doc), NO_FOLDERS);
 }
 
 // ------------------------------------------------------------------ viewer
@@ -312,8 +312,8 @@ export async function tagDocxForViewer(data) {
   });
 
   dropDoubleBreaks(doc);
-  zip.file(DOCX.doc,  serialize(doc));
-  zip.file(DOCX.rels, serialize(relsDoc));
+  zip.file(DOCX.doc,  serialize(doc), NO_FOLDERS);
+  zip.file(DOCX.rels, serialize(relsDoc), NO_FOLDERS);
   return zip.generateAsync({ type: 'uint8array', compression: 'STORE' });
 }
 

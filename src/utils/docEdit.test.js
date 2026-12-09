@@ -22,6 +22,16 @@ const mediaCount = async (bytes, dir, ext) =>
   Object.keys((await JSZip.loadAsync(bytes)).files).filter(p => p.startsWith(dir) && p.endsWith(ext)).length;
 
 describe('editar una ecuación dentro del documento', () => {
+  it('no añade al zip entradas de carpeta que Word no escribe', async () => {
+    const original = ejemplo('Ejemplo_word_code.docx');
+    const carpetas = async bytes => Object.keys((await JSZip.loadAsync(bytes)).files).filter(p => p.endsWith('/'));
+    expect(await carpetas(original)).toEqual([]);
+    const doc = (await convertDocx(original, { render: fakeRender, outputType: 'uint8array' })).blob;
+    expect(await carpetas(doc)).toEqual([]);
+    const out = await updateDocEquation(doc, 'docx', (await listDocEquations(doc, 'docx'))[0].index, nueva('y', 'a'));
+    expect(await carpetas(out)).toEqual([]);
+  });
+
   it('docx: cambia solo esa ecuación, con su tamaño, y no deja imágenes huérfanas', async () => {
     const doc = (await convertDocx(ejemplo('Ejemplo_word_code.docx'), { render: fakeRender, outputType: 'uint8array' })).blob;
     const antes = await listDocEquations(doc, 'docx');
