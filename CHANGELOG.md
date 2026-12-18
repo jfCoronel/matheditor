@@ -3,6 +3,18 @@
 Novedades de cada versión de [MathEditor](https://matheditor.jfcoronel.org). La versión
 en uso aparece en el pie de la página.
 
+## Sin publicar
+
+- **Crear y borrar ecuaciones** desde el visor del documento (.docx y .odt).
+  «Nueva ecuación» deja elegir en el documento dónde va (una línea marca el sitio,
+  antes o después de cada párrafo); allí se escribe la del editor como ecuación aparte,
+  con el formato de las demás, y queda elegida para seguir escribiéndola. «Borrar»
+  quita la que se edita, con su párrafo si estaba sola. Las dos cosas se pueden
+  deshacer.
+- El navegador de ecuaciones sale en todos los documentos, no solo en los largos.
+  Así no aparece y desaparece al crear o borrar ecuaciones. Se puede ocultar con
+  su botón.
+
 ## 1.3.2 — 2026-12-09
 
 - Los documentos que escribe MathEditor (al convertir, al devolver a código y al

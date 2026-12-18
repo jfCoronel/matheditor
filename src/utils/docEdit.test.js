@@ -6,7 +6,9 @@ import { convertDocx } from './docxInject';
 import { convertOdt } from './odtInject';
 import { revertDocx } from './docxRevert';
 import { revertOdt } from './odtRevert';
-import { listDocEquations, updateDocEquation, findSameEquation } from './docEdit';
+import { listDocEquations, updateDocEquation, findSameEquation, insertDocEquation, deleteDocEquation,
+         docxParagraphs, odtParagraphs } from './docEdit';
+import { parseXml } from './xmlUtils';
 import { fakeRender, pngWith } from './testHelpers';
 import { ptToEmu } from './ooxml';
 
@@ -101,6 +103,73 @@ describe('editar una ecuación dentro del documento', () => {
   it('si en esa posición ya no hay ecuación, lo dice', async () => {
     const doc = (await convertDocx(ejemplo('Ejemplo_word_code.docx'), { render: fakeRender, outputType: 'uint8array' })).blob;
     await expect(updateDocEquation(doc, 'docx', 999, nueva('x', ''))).rejects.toThrow('equation-gone');
+  });
+});
+
+describe('crear y borrar ecuaciones', () => {
+  const docxDe = async bytes => parseXml(await (await JSZip.loadAsync(bytes)).file('word/document.xml').async('string'));
+  const odtDe  = async bytes => parseXml(await (await JSZip.loadAsync(bytes)).file('content.xml').async('string'));
+
+  for (const [kind, file, paras, de, dir] of [
+    ['docx', 'Ejemplo_word_code.docx', docxParagraphs, docxDe, 'word/media/'],
+    ['odt',  'Ejemplo_libreoffice_code.odt', odtParagraphs, odtDe, 'Pictures/'],
+  ]) {
+    const convert = kind === 'docx' ? convertDocx : convertOdt;
+
+    it(`${kind}: inserta una ecuación en un párrafo nuevo tras el elegido`, async () => {
+      const doc   = (await convert(ejemplo(file), { render: fakeRender, outputType: 'uint8array' })).blob;
+      const antes = await listDocEquations(doc, kind);
+      const nPar  = paras(await de(doc)).length;
+
+      const { bytes, index } = await insertDocEquation(doc, kind, { paragraph: 0, after: true }, nueva('\\alpha', 'nueva'));
+      const despues = await listDocEquations(bytes, kind);
+      expect(despues.length).toBe(antes.length + 1);
+      expect(despues.find(e => e.index === index).latex).toBe('\\alpha');
+      expect(despues.filter(e => e.index !== index).map(e => e.latex)).toEqual(antes.map(e => e.latex));
+      // La primera de todas: va tras el primer párrafo
+      expect(despues[0].index).toBe(index);
+      expect(paras(await de(bytes)).length).toBe(nPar + 1);
+      expect(await mediaCount(bytes, dir, '.svg')).toBe(await mediaCount(doc, dir, '.svg') + 1);
+    });
+
+    it(`${kind}: antes del párrafo y al final del documento`, async () => {
+      const doc = (await convert(ejemplo(file), { render: fakeRender, outputType: 'uint8array' })).blob;
+      const n   = paras(await de(doc)).length;
+      const fin = await insertDocEquation(doc, kind, { paragraph: n - 1, after: true }, nueva('z', ''));
+      const eqs = await listDocEquations(fin.bytes, kind);
+      expect(eqs[eqs.length - 1].index).toBe(fin.index);
+      const ini = await insertDocEquation(doc, kind, { paragraph: 0, after: false }, nueva('z', ''));
+      expect(ini.index).toBe(0);
+      await expect(insertDocEquation(doc, kind, { paragraph: n + 5, after: true }, nueva('z', ''))).rejects.toThrow('place-gone');
+    });
+
+    it(`${kind}: borra una ecuación, su párrafo si estaba sola y su imagen`, async () => {
+      const doc   = (await convert(ejemplo(file), { render: fakeRender, outputType: 'uint8array' })).blob;
+      const { bytes: con, index } = await insertDocEquation(doc, kind, { paragraph: 1, after: true }, nueva('w', 'b'));
+      const out = await deleteDocEquation(con, kind, index);
+      expect((await listDocEquations(out, kind)).map(e => e.latex)).toEqual((await listDocEquations(doc, kind)).map(e => e.latex));
+      expect(paras(await de(out)).length).toBe(paras(await de(doc)).length);
+      expect(await mediaCount(out, dir, '.svg')).toBe(await mediaCount(doc, dir, '.svg'));
+      await expect(deleteDocEquation(doc, kind, 999)).rejects.toThrow('equation-gone');
+    });
+
+    it(`${kind}: borrar una ecuación dentro del texto deja el párrafo`, async () => {
+      const doc   = (await convert(ejemplo(file), { render: fakeRender, outputType: 'uint8array' })).blob;
+      const antes = await listDocEquations(doc, kind);
+      const inline = antes.find(e => e.parsed?.display === false);
+      if (!inline) return;
+      const out = await deleteDocEquation(doc, kind, inline.index);
+      expect((await listDocEquations(out, kind)).length).toBe(antes.length - 1);
+      expect(paras(await de(out)).length).toBe(paras(await de(doc)).length);
+    });
+  }
+
+  it('odt: el archivo sigue empezando por mimetype y está en el manifiesto', async () => {
+    const doc = (await convertOdt(ejemplo('Ejemplo_libreoffice_code.odt'), { render: fakeRender, outputType: 'uint8array' })).blob;
+    const { bytes } = await insertDocEquation(doc, 'odt', { paragraph: 0, after: true }, nueva('q', 'q'));
+    const zip = await JSZip.loadAsync(bytes);
+    expect(Object.keys(zip.files)[0]).toBe('mimetype');
+    expect(await zip.file('META-INF/manifest.xml').async('string')).toContain('Pictures/eq-q.svg');
   });
 });
 

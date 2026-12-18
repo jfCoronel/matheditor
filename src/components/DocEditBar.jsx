@@ -9,7 +9,8 @@ export const VIEWER_KINDS = new Set(['docx', 'odt']);
 
 const SAVE_ICON = { saving: 'loader-2', saved: 'check', error: 'alert-triangle' };
 
-export function DocEditBar({ doc, onClose, onUndo, saveState }) {
+// canInsert: hay visor, donde se elige el sitio de la ecuación nueva; placing: se está eligiendo
+export function DocEditBar({ doc, onClose, onUndo, saveState, canInsert, placing, onInsert, onCancelInsert, onDelete }) {
   const { t } = useLanguage();
   const { session, resume, busy } = doc;
 
@@ -49,6 +50,20 @@ export function DocEditBar({ doc, onClose, onUndo, saveState }) {
         <span className={`doc-save-state ${saveState}`} title={t.docAutoSaveTitle}>
           <Icon name={SAVE_ICON[saveState]} />{t.docSaveState[saveState]}
         </span>
+      )}
+      {canInsert && !session.stale && (placing ? (
+        <button className="act-btn primary" onClick={onCancelInsert} disabled={busy} title={t.docPlaceHint}>
+          <Icon name="x" />{t.docInsertCancel}
+        </button>
+      ) : (
+        <button className="act-btn" onClick={onInsert} disabled={busy} title={t.docInsertTitle}>
+          <Icon name="plus" />{t.docInsert}
+        </button>
+      ))}
+      {current && !session.stale && !placing && (
+        <button className="act-btn" onClick={onDelete} disabled={busy} title={t.docDeleteTitle}>
+          <Icon name="trash" />{t.docDelete}
+        </button>
       )}
       {session.history.length > 0 && (
         <button className="act-btn" onClick={onUndo} disabled={busy} title={t.docUndoTitle}>

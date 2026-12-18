@@ -75,6 +75,23 @@ sin visor (.pptx, etc.) y como respaldo si el documento no se puede pintar.
   - Bajo cada página va su número.
 - Formatos con visor: `VIEWER_KINDS` en DocEditBar.jsx.
 
+## Crear y borrar ecuaciones (diciembre de 2026, tras la 1.3.2)
+
+Pedido por el usuario: desde el visor, además de cambiar, crear y borrar.
+- Crear: «Nueva ecuación» → el visor pasa a modo colocar; se pulsa un párrafo y la
+  ecuación va en un **párrafo nuevo** antes o después (por la mitad en que se pulse).
+  Se inserta la ecuación del editor, como display y sin nombre, y queda elegida. El
+  párrafo copia el formato de la ecuación sola más cercana (sin sectPr ni numPr), o
+  centrado. Insertar dentro de una línea de texto queda para más adelante.
+- Los párrafos se identifican por posición (`docxParagraphs` / `odtParagraphs`, sin
+  cuadros de texto, notas ni comentarios); el visor los marca con `mdx-p-<n>` (en
+  .docx, por un marcador `mdxp<n>` que pone `tagDocxForViewer`).
+- Borrar: la ecuación elegida, y su párrafo si estaba sola (salvo que sea el único
+  de su sitio o lleve el final de sección). Sin confirmación: se deshace.
+- Crear y borrar son un paso propio de deshacer (`moved`), corrigen las posiciones
+  de `modified` y repintan el visor entero. Cada paso guarda también la ecuación
+  elegida (`index`), que se recupera al deshacer.
+
 **How to apply:** código en `src/utils/docEdit.js` (puro, con tests en
 `docEdit.test.js`) y `src/hooks/useDocSession.js` (permisos, escritura, IndexedDB); visor en
 `src/components/DocViewer.jsx` y `src/utils/docViewer.js`.

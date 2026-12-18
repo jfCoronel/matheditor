@@ -51,7 +51,7 @@ para cambiar una coma hay que volver a escribirla entera. MathEditor resuelve es
   `*_svg` o `*_code`.
 - **Edita ecuaciones dentro de un documento** (`.docx` y `.odt`): se abre el
   documento, se pulsa la ecuación en sus páginas, se edita y se guarda sola en el
-  archivo. Con navegador de ecuaciones para documentos largos, deshacer paso a paso
+  archivo. Con navegador de ecuaciones, deshacer paso a paso
   y recarga automática si el documento cambia en Word.
 - **Escritura a mano**: se dibuja la ecuación y Gemini la convierte en código, con la
   API key de Gemini del propio usuario (se guarda solo en su navegador).

@@ -39,8 +39,8 @@ la ecuación cambiada en lugar de todo el documento.
 
 ### Navegador de ecuaciones para documentos largos
 
-**Hecho** (diciembre de 2026): panel a la izquierda del visor, en documentos de
-varias páginas o con 6 ecuaciones o más.
+**Hecho** (diciembre de 2026): panel a la izquierda del visor; al principio solo en
+documentos largos, ahora siempre que haya ecuaciones.
 
 Pedido por el usuario (diciembre de 2026): junto al visor, un panel pequeño que
 liste las ecuaciones del documento; al pulsar una, el visor salta hasta ella (y la
@@ -48,7 +48,9 @@ resalta). Se parecería al navegador de Word o Writer.
 - Los datos ya están: los items de la lista llevan `index`, y en el visor cada
   imagen tiene la clase `mdx-eq-<index>`, así que saltar es un `scrollIntoView`.
 - Útil mostrar en cada entrada su página (la del visor) y su nombre o código.
-- Mostrarlo solo en documentos largos, con muchas ecuaciones o varias páginas.
+- ~~Mostrarlo solo en documentos largos~~: desde diciembre de 2026 sale siempre que
+  haya ecuaciones (con el límite, crear o borrar una lo hacía aparecer y desaparecer;
+  el usuario lo vio como un fallo).
 - Decidido con el usuario: pulsar en el navegador **solo lleva** a la ecuación
   (y la resalta); para editarla se sigue pulsando en el documento.
 
@@ -74,6 +76,12 @@ Por dónde empezar:
 
 **Why:** con documentos largos y muchas ecuaciones, la lista obliga a reconocer la
 ecuación por su código o su nombre; en el documento se ve dónde está y qué la rodea.
+
+## Visor para presentaciones (.pptx y .odp)
+
+Siguiente paso pedido por el usuario (diciembre de 2026), después de probar crear y
+borrar ecuaciones: un visor con las mismas características (elegir, cambiar, crear y
+borrar) para PowerPoint y para las presentaciones de LibreOffice.
 
 ## Lo que queda de la lista de mejoras (diciembre de 2026)
 

@@ -136,7 +136,7 @@ export const safeName = name => String(name).replace(/[^A-Za-z0-9._-]/g, '_');
 
 // ------------------------------------------------------------------- fragments
 
-function imageRunXml({ docPrId, name, source, pngRid, svgRid, widthPt, heightPt, positionHalfPt }) {
+export function imageRunXml({ docPrId, name, source, pngRid, svgRid, widthPt, heightPt, positionHalfPt }) {
   const cx = ptToEmu(widthPt);
   const cy = ptToEmu(heightPt);
   const position = positionHalfPt ? `<w:position w:val="${positionHalfPt}"/>` : '';

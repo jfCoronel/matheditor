@@ -5,6 +5,8 @@ let docEditModule = null;
 const docEdit = async () => (docEditModule ??= await import('../utils/docEdit'));
 const listDocEquations  = async (...a) => (await docEdit()).listDocEquations(...a);
 const updateDocEquation = async (...a) => (await docEdit()).updateDocEquation(...a);
+const insertDocEquation = async (...a) => (await docEdit()).insertDocEquation(...a);
+const deleteDocEquation = async (...a) => (await docEdit()).deleteDocEquation(...a);
 import { idbGet, idbSet, idbDel } from '../utils/idb';
 import { errorText } from '../utils/appError';
 
@@ -14,6 +16,11 @@ const MAX_UNDO = 20;   // pasos de deshacer que se guardan (cada uno es una copi
 // Únicos también entre recargas de la página (el historial guardado los conserva)
 let visits = 0;
 const newVisit = () => Date.now() * 1000 + (++visits % 1000);
+
+// Las posiciones de las ecuaciones modificadas, tras insertar una en at (+1) o borrarla (-1)
+const shift = (list, at, by) => list
+  .filter(i => !(by < 0 && i === at))
+  .map(i => (i >= at && (by > 0 || i > at) ? i + by : i));
 
 const sameBytes = (a, b) => a?.length === b?.length && a.every((x, i) => x === b[i]);
 
@@ -52,7 +59,11 @@ async function changedOnDisk(s, file) {
  *   buildEquation(): Promise<{ svg, png, widthPt, heightPt, depthPt, source, name } | null>
  *
  * session = { handle, name, kind, bytes, lastModified, equations, index, drawn,
- *             visit, history: [{ bytes, modified, visit }], modified: [índices], stale?, missing? }
+ *             visit, history: [{ bytes, modified, visit, index, moved? }], modified: [índices], stale?, missing? }
+ *
+ * Crear o borrar una ecuación mueve de sitio las que van detrás: las posiciones de
+ * modified se corrigen, el visor se vuelve a pintar (drawn nuevo) y el paso del
+ * historial lo apunta (moved) para hacer lo mismo al deshacerlo.
  *
  * drawn cambia solo cuando el documento se lee de nuevo (abrir, recargar, cambio en
  * Word): el visor lo redibuja entonces. Los guardados de la app no lo cambian, porque
@@ -174,7 +185,7 @@ export function useDocSession({ t, setStatus, buildEquation }) {
       const sameVisit = s.history[s.history.length - 1]?.visit === s.visit;
       const saved = await save(s, bytes, {
         history: sameVisit ? s.history
-          : [...s.history, { bytes: s.bytes, modified: s.modified, visit: s.visit }].slice(-MAX_UNDO),
+          : [...s.history, { bytes: s.bytes, modified: s.modified, visit: s.visit, index: s.index }].slice(-MAX_UNDO),
         modified: s.modified.includes(s.index) ? s.modified : [...s.modified, s.index],
       });
       if (saved && !quiet) setStatus(t.docEditUpdated(s.name), 'ok');
@@ -187,6 +198,55 @@ export function useDocSession({ t, setStatus, buildEquation }) {
     }
   }, [buildEquation, setBusy, setStatus, t, update]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Un paso que cambia cuántas ecuaciones hay (crear o borrar): siempre es un paso
+  // propio de «Deshacer», y el visor se vuelve a pintar
+  const structural = (s, changes) => ({
+    history: [...s.history, { bytes: s.bytes, modified: s.modified, visit: s.visit, index: s.index, moved: true }].slice(-MAX_UNDO),
+    drawn: newVisit(),
+    visit: newVisit(),
+    ...changes,
+  });
+
+  // Crea una ecuación con la del editor en place ({ paragraph, after }) y la deja
+  // elegida. -> la sesión nueva, o null
+  const insert = useCallback(async place => {
+    const s = sessionRef.current;
+    if (!s) return null;
+    setBusy(true);
+    try {
+      const eq = await buildEquation();
+      if (!eq) { setStatus(t.docInsertNothing, 'err'); return null; }
+      const { bytes, index } = await insertDocEquation(s.bytes, s.kind, place, eq);
+      const modified = shift(s.modified, index, +1);
+      const saved = await save(s, bytes, structural(s, { index, modified: [...modified, index] }));
+      if (saved) setStatus(t.docInserted(s.name), 'ok');
+      return saved || null;
+    } catch (e) {
+      setStatus(e.message === 'place-gone' ? t.docPlaceGone : t.docEditFailed(errorText(e, t)), 'err');
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  }, [buildEquation, setBusy, setStatus, t, update]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Borra la ecuación elegida. -> true si se borró
+  const remove = useCallback(async () => {
+    const s = sessionRef.current;
+    if (!s || s.index == null) return false;
+    setBusy(true);
+    try {
+      const bytes = await deleteDocEquation(s.bytes, s.kind, s.index);
+      const saved = await save(s, bytes, structural(s, { index: null, modified: shift(s.modified, s.index, -1) }));
+      if (saved) setStatus(t.docDeleted(s.name), 'ok');
+      return !!saved;
+    } catch (e) {
+      setStatus(e.message === 'equation-gone' ? t.docEquationGone : t.docEditFailed(errorText(e, t)), 'err');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }, [setBusy, setStatus, t, update]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Deshace el último paso: vuelve a escribir el documento de antes.
   // -> la sesión nueva (App recarga en el editor la ecuación recuperada), o null
   const undo = useCallback(async () => {
@@ -196,8 +256,11 @@ export function useDocSession({ t, setStatus, buildEquation }) {
     setBusy(true);
     try {
       // Visita nueva: lo que se edite después es otro paso, no parte del deshecho
-      const saved = await save(s, last.bytes,
-        { history: s.history.slice(0, -1), modified: last.modified, visit: newVisit() });
+      const saved = await save(s, last.bytes, {
+        history: s.history.slice(0, -1), modified: last.modified, visit: newVisit(),
+        ...(last.index !== undefined && { index: last.index }),
+        ...(last.moved && { drawn: newVisit() }),
+      });
       if (saved) setStatus(t.docUndoneStep(s.name, saved.history.length), 'ok');
       return saved || null;
     } catch (e) {
@@ -315,5 +378,5 @@ export function useDocSession({ t, setStatus, buildEquation }) {
   const current = useCallback(() => sessionRef.current, []);
   const isBusy  = useCallback(() => busyRef.current, []);
 
-  return { session, resume, busy, open, select, apply, undo, reload, close, doResume, flush, current, isBusy };
+  return { session, resume, busy, open, select, apply, insert, remove, undo, reload, close, doResume, flush, current, isBusy };
 }

@@ -17,8 +17,9 @@ import { pickerItem } from './docUtils.js';
 import { NS, SVG_EXT_URI, ptToEmu } from './ooxml.js';
 import { parseXml, serialize, childrenNS, findAll, NO_FOLDERS } from './xmlUtils.js';
 import { relationships, partPath as docxPart, ancestorRun, blipRefs, liveRelIds } from './docxRevert.js';
-import { nextRelId, addRelationship, ensureContentTypes, safeName } from './docxInject.js';
-import { ODF, addManifestEntry } from './odtInject.js';
+import { nextRelId, addRelationship, ensureContentTypes, safeName, imageRunXml } from './docxInject.js';
+import { ODF, addManifestEntry, frameXml, styleXml, STYLE_NAME, automaticStyles, parseFragment as odfFragment } from './odtInject.js';
+import { parseFragment as wordFragment } from './ooxml.js';
 import { imageBytes, liveHrefs, partPath as odtPart } from './odtRevert.js';
 import { AppError } from './appError.js';
 
@@ -123,7 +124,10 @@ export async function updateDocEquation(data, kind, index, eq) {
   const zip = await JSZip.loadAsync(data);
   if (kind === 'odt') await updateOdt(zip, index, eq);
   else                await updateDocx(zip, index, eq);
+  return pack(zip, kind);
+}
 
+async function pack(zip, kind) {
   if (kind === 'odt') {
     // The mimetype entry must stay first and uncompressed for the package to be recognised.
     const mimetype = zip.file('mimetype');
@@ -198,8 +202,16 @@ async function updateDocx(zip, index, eq) {
   }
 
   // 5. Drop the old files if nothing else uses them (Word may share them).
+  dropUnusedDocx(zip, doc, relsDoc, rels, [refs.svgRid, refs.pngRid]);
+  await ensureContentTypesPart(zip, ['svg', 'png']);
+  zip.file(DOCX.rels,  serialize(relsDoc), NO_FOLDERS);
+  zip.file(DOCX.doc,   serialize(doc), NO_FOLDERS);
+}
+
+// Quita los archivos (y sus relaciones) a los que ya no apunta nada del documento
+function dropUnusedDocx(zip, doc, relsDoc, rels, rids) {
   const live = liveRelIds(doc);
-  for (const rid of new Set([refs.svgRid, refs.pngRid])) {
+  for (const rid of new Set(rids)) {
     if (!rid || live.has(rid)) continue;
     const target = rels.get(rid);
     if (target) zip.remove(docxPart(target));
@@ -207,12 +219,12 @@ async function updateDocx(zip, index, eq) {
       if (r.getAttribute('Id') === rid) r.parentNode.removeChild(r);
     }
   }
+}
 
+async function ensureContentTypesPart(zip, extensions) {
   const ctDoc = parseXml(await requireEntry(zip, DOCX.types).async('string'));
-  ensureContentTypes(ctDoc, ['svg', 'png'], []);
+  ensureContentTypes(ctDoc, extensions, []);
   zip.file(DOCX.types, serialize(ctDoc), NO_FOLDERS);
-  zip.file(DOCX.rels,  serialize(relsDoc), NO_FOLDERS);
-  zip.file(DOCX.doc,   serialize(doc), NO_FOLDERS);
 }
 
 function aloneInParagraph(run, drawing) {
@@ -270,6 +282,13 @@ async function updateOdt(zip, index, eq) {
   frame.setAttributeNS(ODF.svg, 'svg:width',  `${eq.widthPt.toFixed(3)}pt`);
   frame.setAttributeNS(ODF.svg, 'svg:height', `${eq.heightPt.toFixed(3)}pt`);
 
+  await dropUnusedOdt(zip, doc, oldPaths, href);
+  zip.file(ODT.content, serialize(doc), NO_FOLDERS);
+}
+
+// Borra las imágenes de oldPaths que nadie usa ya, con su entrada del manifiesto, y
+// apunta en él la nueva (added), si hay
+async function dropUnusedOdt(zip, doc, oldPaths, added = null) {
   const stylesEntry = zip.file(ODT.styles);
   const stylesDoc   = stylesEntry ? parseXml(await stylesEntry.async('string')) : null;
   const live = liveHrefs([doc, stylesDoc]);
@@ -282,9 +301,225 @@ async function updateOdt(zip, index, eq) {
     for (const e of findAll(mDoc.documentElement, ODF.manifest, 'file-entry')) {
       if (gone.has(e.getAttributeNS(ODF.manifest, 'full-path'))) e.parentNode.removeChild(e);
     }
-    addManifestEntry(mDoc, href, 'image/svg+xml');
+    if (added) addManifestEntry(mDoc, added, 'image/svg+xml');
     zip.file(ODT.manifest, serialize(mDoc), NO_FOLDERS);
   }
+}
+
+// ------------------------------------------------------------ insert / delete
+//
+// Una ecuación nueva va en un párrafo propio, antes o después de otro. Los párrafos
+// se cuentan en orden (w:p en docx; text:p y text:h en odt), sin los de cuadros de
+// texto, notas ni comentarios: el visor marca los suyos con la misma posición.
+
+const inside = (el, ns, names) => {
+  for (let n = el.parentNode; n && n.nodeType === 1; n = n.parentNode) {
+    if (n.namespaceURI === ns && names.includes(n.localName)) return true;
+  }
+  return false;
+};
+
+export const docxParagraphs = doc =>
+  findAll(doc.documentElement, NS.w, 'p').filter(p => !inside(p, NS.w, ['txbxContent']));
+
+export const odtParagraphs = doc => {
+  const text = findAll(doc.documentElement, ODF.office, 'text')[0];
+  if (!text) return [];
+  return findAll(text, ODF.text, '*').filter(e =>
+    (e.localName === 'p' || e.localName === 'h')
+    && !inside(e, ODF.draw, ['frame']) && !inside(e, ODF.office, ['annotation'])
+    && !inside(e, ODF.text, ['note']));
+};
+
+const closestOf = (el, ns, names) => {
+  for (let n = el.parentNode; n && n.nodeType === 1; n = n.parentNode) {
+    if (n.namespaceURI === ns && names.includes(n.localName)) return n;
+  }
+  return null;
+};
+
+// Los párrafos de la lista, empezando por los más cercanos a la posición dada
+function* nearest(list, from) {
+  for (let d = 0; d < list.length; d++) {
+    if (from - d >= 0 && list[from - d]) yield list[from - d];
+    if (d && list[from + d]) yield list[from + d];
+  }
+}
+
+/**
+ * Pone una ecuación nueva en un párrafo propio, antes o después del párrafo
+ * place.paragraph (su posición en docxParagraphs / odtParagraphs).
+ *   place = { paragraph, after }
+ * -> { bytes, index }: el documento nuevo y la posición de la ecuación en él.
+ * Throws Error('place-gone') when there is no paragraph at that position.
+ */
+export async function insertDocEquation(data, kind, place, eq) {
+  const zip = await JSZip.loadAsync(data);
+  const index = kind === 'odt' ? await insertOdt(zip, place, eq) : await insertDocx(zip, place, eq);
+  return { bytes: await pack(zip, kind), index };
+}
+
+// Formato del párrafo nuevo: el de la ecuación sola en su párrafo más cercana (así
+// sale como las demás), o centrado si no hay ninguna
+function displayPPr(doc, paras, from) {
+  for (const p of nearest(paras, from)) {
+    const drawing = findAll(p, NS.w, 'drawing').find(d => findAll(d, NS.asvg, 'svgBlip')[0]);
+    const run = drawing && ancestorRun(drawing);
+    if (!run || !aloneInParagraph(run, drawing)) continue;
+    const pPr = childrenNS(p, NS.w, 'pPr')[0];
+    if (!pPr) return null;
+    const copy = pPr.cloneNode(true);
+    // Ni el final de sección ni el salto de página ni la lista van con la copia
+    for (const name of ['sectPr', 'pageBreakBefore', 'numPr']) {
+      for (const el of childrenNS(copy, NS.w, name)) copy.removeChild(el);
+    }
+    return copy;
+  }
+  return wordFragment('<w:pPr><w:jc w:val="center"/></w:pPr>', doc)[0];
+}
+
+async function insertDocx(zip, place, eq) {
+  const doc     = parseXml(await requireEntry(zip, DOCX.doc).async('string'));
+  const relsDoc = parseXml(await requireEntry(zip, DOCX.rels).async('string'));
+  const paras   = docxParagraphs(doc);
+  const ref     = paras[place.paragraph];
+  if (!ref) throw new Error('place-gone');
+
+  const base   = freeBase(zip, 'word/media/', baseFor(eq), ['svg', 'png']);
+  const newRid = nextRelId(relsDoc);
+  const svgRid = newRid();
+  const pngRid = newRid();
+  zip.file(`word/media/${base}.svg`, eq.svg, NO_FOLDERS);
+  zip.file(`word/media/${base}.png`, eq.png, NO_FOLDERS);
+  addRelationship(relsDoc, svgRid, IMAGE_REL, `media/${base}.svg`);
+  addRelationship(relsDoc, pngRid, IMAGE_REL, `media/${base}.png`);
+
+  const used = findAll(doc.documentElement, NS.wp, 'docPr')
+    .map(d => parseInt(d.getAttribute('id'), 10)).filter(Number.isFinite);
+  const [run] = wordFragment(imageRunXml({
+    docPrId: Math.max(1000, ...used) + 1, name: eq.name || '', source: eq.source,
+    pngRid, svgRid, widthPt: eq.widthPt, heightPt: eq.heightPt, positionHalfPt: 0,
+  }), doc);
+
+  const p   = doc.createElementNS(NS.w, 'w:p');
+  const pPr = displayPPr(doc, paras, place.paragraph);
+  if (pPr) p.appendChild(pPr);
+  p.appendChild(run);
+  ref.parentNode.insertBefore(p, place.after ? ref.nextSibling : ref);
+
+  await ensureContentTypesPart(zip, ['svg', 'png']);
+  zip.file(DOCX.rels, serialize(relsDoc), NO_FOLDERS);
+  zip.file(DOCX.doc,  serialize(doc), NO_FOLDERS);
+  return findAll(doc.documentElement, NS.w, 'drawing').indexOf(findAll(run, NS.w, 'drawing')[0]);
+}
+
+const PARA_STYLE = 'MathEditorEqP';
+const odtStyleNamed = (doc, name) =>
+  findAll(doc.documentElement, ODF.style, 'style').some(s => s.getAttributeNS(ODF.style, 'name') === name);
+
+// Un párrafo con solo un marco y nada escrito
+const odtAlone = p => !p.textContent.trim() && findAll(p, ODF.draw, 'frame').length === 1;
+
+function odtParaStyle(doc, paras, from) {
+  for (const p of nearest(paras, from)) {
+    if (!odtAlone(p) || !findAll(p, ODF.draw, 'image')[0]) continue;
+    const name = p.getAttributeNS(ODF.text, 'style-name');
+    if (name) return name;
+    break;
+  }
+  if (!odtStyleNamed(doc, PARA_STYLE)) {
+    const xml = `<style:style style:name="${PARA_STYLE}" style:family="paragraph">` +
+      `<style:paragraph-properties fo:text-align="center"/></style:style>`;
+    for (const n of odfFragment(xml, doc)) automaticStyles(doc).appendChild(n);
+  }
+  return PARA_STYLE;
+}
+
+async function insertOdt(zip, place, eq) {
+  const doc   = parseXml(await requireEntry(zip, ODT.content).async('string'));
+  const paras = odtParagraphs(doc);
+  const ref   = paras[place.paragraph];
+  if (!ref) throw new Error('place-gone');
+
+  const base = freeBase(zip, 'Pictures/', baseFor(eq), ['svg']);
+  const href = `Pictures/${base}.svg`;
+  zip.file(href, eq.svg, NO_FOLDERS);
+
+  if (!odtStyleNamed(doc, STYLE_NAME)) {
+    for (const n of odfFragment(styleXml(), doc)) automaticStyles(doc).appendChild(n);
+  }
+  // Writer quiere nombres de marco distintos
+  const names = new Set(findAll(doc.documentElement, ODF.draw, 'frame').map(f => f.getAttributeNS(ODF.draw, 'name')));
+  let name = `Ecuación ${eq.name || ''}`.trim();
+  for (let n = 2; names.has(name); n++) name = `Ecuación ${eq.name ? `${eq.name}-` : ''}${n}`;
+
+  const [frame] = odfFragment(frameXml({
+    styleName: STYLE_NAME, name, href, widthPt: eq.widthPt, heightPt: eq.heightPt,
+  }), doc);
+  const p = doc.createElementNS(ODF.text, 'text:p');
+  p.setAttributeNS(ODF.text, 'text:style-name', odtParaStyle(doc, paras, place.paragraph));
+  p.appendChild(frame);
+  ref.parentNode.insertBefore(p, place.after ? ref.nextSibling : ref);
+
+  await dropUnusedOdt(zip, doc, [], href);
+  zip.file(ODT.content, serialize(doc), NO_FOLDERS);
+  return odtFrames(doc).indexOf(frame);
+}
+
+/**
+ * Quita la ecuación de la posición index. Si estaba sola en su párrafo, se va
+ * también el párrafo (salvo que sea el único de su sitio o cierre una sección).
+ * Throws Error('equation-gone') when there is no equation image at that position.
+ */
+export async function deleteDocEquation(data, kind, index) {
+  const zip = await JSZip.loadAsync(data);
+  if (kind === 'odt') await deleteOdt(zip, index);
+  else                await deleteDocx(zip, index);
+  return pack(zip, kind);
+}
+
+async function deleteDocx(zip, index) {
+  const doc     = parseXml(await requireEntry(zip, DOCX.doc).async('string'));
+  const relsDoc = parseXml(await requireEntry(zip, DOCX.rels).async('string'));
+  const rels    = relationships(relsDoc);
+  const drawing = findAll(doc.documentElement, NS.w, 'drawing')[index];
+  const refs    = drawing && blipRefs(drawing);
+  if (!refs) throw new Error('equation-gone');
+
+  const run   = ancestorRun(drawing);
+  const p     = closestOf(drawing, NS.w, ['p']);
+  const alone = run && aloneInParagraph(run, drawing);
+  const onlyDrawing = run && Array.from(run.childNodes)
+    .every(n => n.nodeType !== 1 || n === drawing || (n.namespaceURI === NS.w && n.localName === 'rPr'));
+  if (onlyDrawing) run.parentNode.removeChild(run);
+  else             drawing.parentNode.removeChild(drawing);
+
+  const pPr = p && childrenNS(p, NS.w, 'pPr')[0];
+  if (alone && p && !(pPr && childrenNS(pPr, NS.w, 'sectPr')[0])
+      && childrenNS(p.parentNode, NS.w, 'p').length > 1) {
+    p.parentNode.removeChild(p);
+  }
+
+  dropUnusedDocx(zip, doc, relsDoc, rels, [refs.svgRid, refs.pngRid]);
+  zip.file(DOCX.rels, serialize(relsDoc), NO_FOLDERS);
+  zip.file(DOCX.doc,  serialize(doc), NO_FOLDERS);
+}
+
+async function deleteOdt(zip, index) {
+  const doc   = parseXml(await requireEntry(zip, ODT.content).async('string'));
+  const frame = odtFrames(doc)[index];
+  if (!frame) throw new Error('equation-gone');
+
+  const oldPaths = findAll(frame, ODF.draw, 'image')
+    .map(img => img.getAttributeNS(ODF.xlink, 'href')).filter(Boolean).map(odtPart);
+  const p     = closestOf(frame, ODF.text, ['p', 'h']);
+  const alone = p && odtAlone(p);
+  frame.parentNode.removeChild(frame);
+  if (alone && Array.from(p.parentNode.childNodes).filter(n => n.nodeType === 1).length > 1) {
+    p.parentNode.removeChild(p);
+  }
+
+  await dropUnusedOdt(zip, doc, oldPaths);
   zip.file(ODT.content, serialize(doc), NO_FOLDERS);
 }
 
@@ -309,6 +544,15 @@ export async function tagDocxForViewer(data) {
     if (!target) return;
     addRelationship(relsDoc, `mdxv${i}`, IMAGE_REL, target);
     blip.setAttributeNS(NS.r, 'r:embed', `mdxv${i}`);
+  });
+
+  // Cada párrafo, con un marcador 'mdxp<posición>' que el visor convierte en clase
+  docxParagraphs(doc).forEach((p, i) => {
+    const mark = doc.createElementNS(NS.w, 'w:bookmarkStart');
+    mark.setAttributeNS(NS.w, 'w:id', String(900000 + i));
+    mark.setAttributeNS(NS.w, 'w:name', `mdxp${i}`);
+    const pPr = childrenNS(p, NS.w, 'pPr')[0];
+    p.insertBefore(mark, pPr ? pPr.nextSibling : p.firstChild);
   });
 
   dropDoubleBreaks(doc);

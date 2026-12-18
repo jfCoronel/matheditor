@@ -10,7 +10,7 @@ import JSZip from 'jszip';
 import { parseXml, findAll } from './xmlUtils.js';
 import { ODF } from './odtInject.js';
 import { imageBytes } from './odtRevert.js';
-import { odtFrames } from './docEdit.js';
+import { odtFrames, odtParagraphs } from './docEdit.js';
 
 const TABLE = 'urn:oasis:names:tc:opendocument:xmlns:table:1.0';
 
@@ -166,6 +166,8 @@ async function renderNode(ctx, node) {
       const el = document.createElement(node.localName === 'h' ? `h${Math.min(level, 6)}` : 'p');
       const css = styleCss(ctx, 'paragraph', node.getAttributeNS(T, 'style-name'));
       applyCss(el, css);
+      const pi = ctx.paraIndex.get(node);
+      if (pi != null) el.className = `mdx-p mdx-p-${pi}`;
       await renderChildren(ctx, node, el);
       if (!el.childNodes.length) el.appendChild(document.createElement('br'));
       if (!css.breakBefore && !css.breakAfter) return el;
@@ -375,6 +377,7 @@ export async function renderOdtForViewer(bytes) {
     ...collectStyles([stylesDoc, content]),
     cache: new Map(),
     frameIndex: new Map(odtFrames(content).map((f, i) => [f, i])),
+    paraIndex: new Map(odtParagraphs(content).map((p, i) => [p, i])),
   };
 
   const page = document.createElement('section');

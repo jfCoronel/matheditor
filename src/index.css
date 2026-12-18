@@ -1222,6 +1222,29 @@ html.dark .hw-msg.warn { color: #f0c76a; background: #3a2d0c; border-color: #6b5
 }
 .doc-viewer-body img.mdx-modified { outline-color: color-mix(in srgb, var(--ok) 55%, transparent); }
 .doc-viewer-body img.mdx-editing  { outline: 2px dashed var(--info-text); }
+/* Colocar una ecuación nueva: una línea entre párrafos marca dónde irá */
+.doc-viewer-stage { position: relative; }
+.doc-viewer-body.placing, .doc-viewer-body.placing img.mdx-editable { cursor: copy; }
+.doc-viewer-body.placing img.mdx-editable:hover { outline-color: transparent; background-color: transparent; }
+.doc-place-mark {
+  position: absolute;
+  height: 0;
+  border-top: 2px solid var(--info-text);
+  pointer-events: none;
+  transform: translateY(-1px);
+}
+.doc-place-mark span {
+  position: absolute;
+  left: 0; top: -9px;
+  transform: translateX(-100%);
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--info-text);
+  color: white;
+  font: 600 10px var(--font-sans);
+  white-space: nowrap;
+}
+.doc-viewer-title.placing { color: var(--info-text); }
 /* .odt: lo pintamos nosotros (odtViewer.js), una sola página larga */
 .doc-viewer-body .odt-wrapper { padding: 20px 12px; display: flex; flex-direction: column; align-items: center; gap: 34px; }
 .doc-viewer-body .odt-page {
@@ -1294,6 +1317,10 @@ html.dark .hw-msg.warn { color: #f0c76a; background: #3a2d0c; border-color: #6b5
 }
 .eq-nav-empty { padding: 12px 8px; font-size: 12px; color: var(--text-3); }
 .doc-nav-toggle { padding: 4px 9px; font-size: 12px; }
+/* Con el navegador abierto, la cabecera tiene sus mismas columnas */
+.doc-viewer-header.with-nav { display: grid; grid-template-columns: 230px minmax(0, 1fr); padding: 0; gap: 0; }
+.doc-viewer-header.with-nav .doc-nav-cell { padding: 9px 8px; border-right: 0.5px solid var(--border); }
+.doc-viewer-header.with-nav .doc-viewer-title { padding: 9px 14px; }
 .doc-nav-toggle.on { background: var(--info-bg); color: var(--info-text); border-color: var(--info-border); }
 /* Resaltado al llegar desde el navegador */
 .doc-viewer-body img.mdx-flash { animation: mdx-flash 1.5s ease-out; }
@@ -1303,5 +1330,7 @@ html.dark .hw-msg.warn { color: #f0c76a; background: #3a2d0c; border-color: #6b5
 }
 @media (max-width: 700px) {
   .doc-viewer-main.with-nav { display: block; }
-  .eq-nav, .doc-nav-toggle { display: none; }
+  .eq-nav, .doc-nav-cell { display: none; }
+  .doc-viewer-header.with-nav { display: flex; padding: 9px 14px; }
+  .doc-viewer-header.with-nav .doc-viewer-title { padding: 0; }
 }

@@ -442,7 +442,35 @@ export default function App() {
   };
 
   const closeDoc = async () => {
-    if (await saveDocChanges()) doc.close();
+    if (await saveDocChanges()) { setPlacing(false); doc.close(); }
+  };
+
+  // Ecuación nueva: primero se elige en el visor dónde va (placing) y después se
+  // escribe allí la del editor, como ecuación aparte y sin nombre; queda elegida
+  // para seguir escribiéndola. Lo pendiente de la que se editaba se guarda antes.
+  const [placing, setPlacing] = useState(false);
+  const startInsert = async () => {
+    if (!(await saveDocChanges())) return;
+    setPlacing(true);
+    setStatus(t.docPlaceHint, '');
+  };
+  const placeDoc = async (place) => {
+    setPlacing(false);
+    clearTimeout(autoSaveRef.current);
+    doc.select({ index: null });   // los cambios de abajo ya no son de la que se editaba
+    equationNameRef.current = '';
+    setEquationName('');
+    displayRef.current = true;
+    setDisplay(true);
+    await renderLatex(latexInputRef.current);
+    if (!exportRef.current.svg) { setStatus(t.docInsertNothing, 'err'); return; }
+    if (await doc.insert(place)) setFocusRequest(n => n + 1);
+  };
+
+  // Borrar la ecuación que se edita. Lo que tenga sin guardar da igual: se va.
+  const deleteDoc = async () => {
+    clearTimeout(autoSaveRef.current);
+    await doc.remove();
   };
 
   // Guardado automático: tras cada composición correcta que difiere del documento,
@@ -660,7 +688,10 @@ export default function App() {
           {status.message}
         </div>
 
-        <DocEditBar doc={doc} onClose={closeDoc} onUndo={undoDoc} saveState={docSaveState} />
+        <DocEditBar doc={doc} onClose={closeDoc} onUndo={undoDoc} saveState={docSaveState}
+                    canInsert={showViewer} placing={placing && showViewer}
+                    onInsert={startInsert} onCancelInsert={() => { setPlacing(false); setStatus(''); }}
+                    onDelete={deleteDoc} />
 
         {showViewer && (
           <DocViewer
@@ -670,6 +701,9 @@ export default function App() {
             drawn={doc.session.drawn}
             items={docItems}
             onSelect={selectDocItem}
+            placing={placing}
+            onPlace={placeDoc}
+            onCancelPlace={() => { setPlacing(false); setStatus(''); }}
             onFailed={() => { setViewerFailed(doc.session.drawn); setStatus(t.docViewerError, 'err'); }}
           />
         )}

@@ -16,7 +16,7 @@ export const ODF = {
   manifest: 'urn:oasis:names:tc:opendocument:xmlns:manifest:1.0',
 };
 
-const parseFragment = makeFragmentParser(ODF);
+export const parseFragment = makeFragmentParser(ODF);
 
 const CONTENT  = 'content.xml';
 const MANIFEST = 'META-INF/manifest.xml';
@@ -97,15 +97,15 @@ async function defaultFontSize(zip) {
 // the baseline with its own defaults. Computing an explicit svg:y from the SVG's
 // depth — the equivalent of what w:position does in Word — was tried and pushed
 // the equations visibly below the line, so the arithmetic is left to Writer.
-const STYLE_NAME = 'MathEditorEq';
+export const STYLE_NAME = 'MathEditorEq';
 
-const styleXml = () =>
+export const styleXml = () =>
   `<style:style style:name="${STYLE_NAME}" style:family="graphic" style:parent-style-name="Graphics">` +
     `<style:graphic-properties style:vertical-pos="top" style:vertical-rel="baseline" ` +
     `style:mirror="none" fo:border="none"/>` +
   `</style:style>`;
 
-function frameXml({ styleName, name, href, widthPt, heightPt }) {
+export function frameXml({ styleName, name, href, widthPt, heightPt }) {
   return (
     `<draw:frame draw:style-name="${styleName}" draw:name="${escapeXml(name)}" ` +
       `text:anchor-type="as-char" svg:width="${widthPt.toFixed(3)}pt" ` +
@@ -129,7 +129,7 @@ function annotationXml(text) {
 
 // ------------------------------------------------------------- package surgery
 
-function automaticStyles(doc) {
+export function automaticStyles(doc) {
   const existing = findAll(doc.documentElement, ODF.office, 'automatic-styles')[0];
   if (existing) return existing;
   const created = doc.createElementNS(ODF.office, 'office:automatic-styles');

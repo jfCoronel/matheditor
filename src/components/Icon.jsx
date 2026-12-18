@@ -1,7 +1,7 @@
 import {
   IconAlertTriangle, IconArrowBackUp, IconCheck, IconChevronUp, IconCode, IconCopy,
   IconDeviceFloppy, IconDownload, IconEraser, IconFileCode, IconFileSearch, IconFileTypeDocx,
-  IconFileUpload, IconLayoutColumns, IconLayoutRows, IconListNumbers, IconListSearch, IconLoader, IconLoader2, IconMathFunction, IconPencil, IconPhoto,
+  IconFileUpload, IconLayoutColumns, IconLayoutRows, IconListNumbers, IconListSearch, IconLoader, IconLoader2, IconMathFunction, IconPencil, IconPhoto, IconPlus,
   IconSettings, IconSparkles, IconTrash, IconWriting, IconX,
 } from '@tabler/icons-react';
 
@@ -31,6 +31,7 @@ const ICONS = {
   'math-function':  IconMathFunction,
   'pencil':         IconPencil,
   'photo':          IconPhoto,
+  'plus':           IconPlus,
   'settings':       IconSettings,
   'sparkles':       IconSparkles,
   'trash':          IconTrash,

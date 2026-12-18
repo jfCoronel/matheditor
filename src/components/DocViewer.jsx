@@ -32,8 +32,9 @@ function pagesOfImages(host) {
   return pageOf;
 }
 
-// El navegador sale en documentos largos: varias páginas o bastantes ecuaciones
-const LONG_DOC = { pages: 2, equations: 6 };
+// El navegador sale siempre que haya ecuaciones (se puede ocultar). Antes salía
+// solo en documentos largos, y crear o borrar una ecuación lo hacía aparecer y
+// desaparecer al cruzar el límite.
 const NAV_KEY = 'doc-nav-hidden';
 
 // La imagen que corresponde a una ecuación de la lista: su SVG, o su PNG si es un
@@ -65,6 +66,27 @@ function patchImage(img, image) {
   }
 }
 
+// Dónde iría una ecuación nueva según el puntero: el párrafo bajo él (o el más
+// cercano en vertical, si está en un margen) y si antes o después, por la mitad en
+// que esté. -> { paragraph, after, rect } o null
+function placeAt(host, target, y) {
+  let p = target.closest?.('.mdx-p');
+  if (!p || !host.contains(p)) {
+    let best = Infinity;
+    p = null;
+    for (const el of host.querySelectorAll('.mdx-p')) {
+      const r = el.getBoundingClientRect();
+      const d = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
+      if (d < best) { best = d; p = el; }
+      if (!d) break;
+    }
+  }
+  const m = p && /\bmdx-p-(\d+)\b/.exec(p.className);
+  if (!m) return null;
+  const rect = p.getBoundingClientRect();
+  return { paragraph: Number(m[1]), after: y > rect.top + rect.height / 2, rect };
+}
+
 // Desplaza solo el visor (no la página) para que se vea la imagen
 function scrollWithin(host, img) {
   const h = host.getBoundingClientRect(), r = img.getBoundingClientRect();
@@ -76,12 +98,17 @@ function scrollWithin(host, img) {
 // ecuaciones de la sesión (con index, editing y modified): solo se pueden pulsar las
 // que tienen metadatos.
 //
+// Con placing, pulsar no elige: coloca una ecuación nueva entre dos párrafos
+// (onPlace({ paragraph, after })); Escape lo cancela (onCancelPlace).
+//
 // El documento se pinta cuando cambia drawn (se ha leído de nuevo el archivo); los
 // guardados de la app solo cambian la imagen de la ecuación editada: en un documento
 // largo, volver a pintarlo todo tardaría segundos.
-export function DocViewer({ name, kind, bytes, drawn, items, onSelect, onFailed }) {
+export function DocViewer({ name, kind, bytes, drawn, items, onSelect, onFailed, placing, onPlace, onCancelPlace }) {
   const { t } = useLanguage();
   const hostRef = useRef(null);
+  const stageRef = useRef(null);
+  const [mark, setMark] = useState(null);           // línea donde iría la ecuación nueva
   const [state, setState] = useState('loading');   // 'loading' | 'ready' | 'error'
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -98,13 +125,14 @@ export function DocViewer({ name, kind, bytes, drawn, items, onSelect, onFailed 
 
   useEffect(() => {
     let cancelled = false;
+    // Antes de ocultarlo mientras se pinta: oculto, el visor ya no tiene desplazamiento
+    const scroll = hostRef.current?.scrollTop ?? 0;
     setState('loading');
     const items = itemsRef.current;
     RENDERERS[kind]().then(async ({ render, mounted }) => {
       const nodes = await render(bytesRef.current);
       if (cancelled || !hostRef.current) return;
       const host = hostRef.current;
-      const scroll = host.scrollTop;
       host.replaceChildren(...nodes);
       host.hidden = false;           // lo que queda por hacer necesita medir
       mounted?.(host);
@@ -159,9 +187,29 @@ export function DocViewer({ name, kind, bytes, drawn, items, onSelect, onFailed 
     img.classList.add('mdx-flash');
     setTimeout(() => img.classList.remove('mdx-flash'), 1600);
   };
-  const pageCount = pageOf.size ? Math.max(...pageOf.values()) : 0;
-  const isLong = pageCount >= LONG_DOC.pages || items.length >= LONG_DOC.equations;
-  const showNav = state === 'ready' && isLong && !navHidden;
+  // Colocar una ecuación nueva
+  useEffect(() => {
+    if (!placing) { setMark(null); return; }
+    const onKey = e => { if (e.key === 'Escape') onCancelPlace?.(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [placing]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const showMark = e => {
+    const place = placing && placeAt(hostRef.current, e.target, e.clientY);
+    if (!place) { setMark(null); return; }
+    const stage = stageRef.current.getBoundingClientRect();
+    const host  = hostRef.current.getBoundingClientRect();
+    const left  = Math.max(place.rect.left, host.left);
+    setMark({
+      top:   (place.after ? place.rect.bottom : place.rect.top) - stage.top,
+      left:  left - stage.left,
+      width: Math.min(place.rect.right, host.right - 14) - left,
+    });
+  };
+
+  const hasNav = items.length > 0;
+  const showNav = state === 'ready' && hasNav && !navHidden;
 
   const pickFrom = target => {
     const img = target.closest?.('img.mdx-editable');
@@ -171,14 +219,17 @@ export function DocViewer({ name, kind, bytes, drawn, items, onSelect, onFailed 
 
   return (
     <div className="doc-viewer">
-      <div className="svg-picker-header">
-        <span className="doc-viewer-title">{t.docViewerTitle(name, items.length)}</span>
-        {state === 'ready' && isLong && (
-          <button className={`act-btn doc-nav-toggle${showNav ? ' on' : ''}`} onClick={toggleNav}
-                  title={showNav ? t.navHide : t.navShow} aria-pressed={showNav}>
-            <Icon name="list-numbers" />{t.navTitle}
-          </button>
+      {/* El botón del navegador, a la izquierda: con el navegador abierto, justo encima de él */}
+      <div className={`svg-picker-header doc-viewer-header${showNav ? ' with-nav' : ''}`}>
+        {state === 'ready' && hasNav && (
+          <div className="doc-nav-cell">
+            <button className={`act-btn doc-nav-toggle${showNav ? ' on' : ''}`} onClick={toggleNav}
+                    title={showNav ? t.navHide : t.navShow} aria-pressed={showNav}>
+              <Icon name="list-numbers" />{t.navTitle}
+            </button>
+          </div>
         )}
+        <span className={`doc-viewer-title${placing ? ' placing' : ''}`}>{placing ? t.docPlaceHint : t.docViewerTitle(name, items.length)}</span>
       </div>
       {state === 'loading' && <div className="doc-viewer-msg"><Icon name="loader-2" />{t.docViewerLoading}</div>}
       {state === 'error' && <div className="doc-viewer-msg err">{t.docViewerError}</div>}
@@ -186,13 +237,28 @@ export function DocViewer({ name, kind, bytes, drawn, items, onSelect, onFailed 
         {showNav && (
           <EquationNavigator items={items} pageOf={pageOf} thumb={itemImage} onGo={goTo} />
         )}
-        <div
-          ref={hostRef}
-          className="doc-viewer-body"
-          hidden={state !== 'ready'}
-          onClick={e => pickFrom(e.target)}
-          onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickFrom(e.target); } }}
-        />
+        <div className="doc-viewer-stage" ref={stageRef}>
+          <div
+            ref={hostRef}
+            className={`doc-viewer-body${placing ? ' placing' : ''}`}
+            hidden={state !== 'ready'}
+            onClick={e => {
+              if (!placing) { pickFrom(e.target); return; }
+              e.preventDefault();
+              const place = placeAt(hostRef.current, e.target, e.clientY);
+              if (place) onPlace({ paragraph: place.paragraph, after: place.after });
+            }}
+            onMouseMove={placing ? showMark : undefined}
+            onMouseLeave={() => setMark(null)}
+            onScroll={placing ? () => setMark(null) : undefined}
+            onKeyDown={e => { if (!placing && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pickFrom(e.target); } }}
+          />
+          {placing && mark && (
+            <div className="doc-place-mark" style={{ top: mark.top, left: mark.left, width: mark.width }} aria-hidden="true">
+              <span>{t.docPlaceHere}</span>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

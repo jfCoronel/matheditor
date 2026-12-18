@@ -5,7 +5,8 @@ import JSZip from 'jszip';
 import { convertDocx } from './docxInject';
 import { convertOdt } from './odtInject';
 import { renderOdtForViewer } from './odtViewer';
-import { listDocEquations, updateDocEquation, tagDocxForViewer } from './docEdit';
+import { listDocEquations, updateDocEquation, tagDocxForViewer, insertDocEquation, docxParagraphs, odtParagraphs } from './docEdit';
+import { parseXml } from './xmlUtils';
 import { renderDocxForViewer } from './docViewer';
 import { fakeRender, pngWith } from './testHelpers';
 
@@ -17,6 +18,36 @@ async function paintedIndices(bytes, render = renderDocxForViewer) {
   host.append(...await render(bytes));
   return [...host.querySelectorAll('img.mdx-eq')].map(img => Number(/mdx-eq-(\d+)/.exec(img.className)[1]));
 }
+
+// Posiciones de los párrafos pintados, sin repetir (un párrafo puede partirse entre páginas)
+async function paintedParagraphs(bytes, render = renderDocxForViewer) {
+  const host = document.createElement('div');
+  host.append(...await render(bytes));
+  return [...new Set([...host.querySelectorAll('.mdx-p')].map(p => Number(/mdx-p-(\d+)/.exec(p.className)[1])))];
+}
+
+describe('visor: párrafos para colocar una ecuación nueva', () => {
+  it('docx: cada párrafo lleva su posición', async () => {
+    const doc = (await convertDocx(ejemplo('Ejemplo_word_code.docx'), { render: fakeRender, outputType: 'uint8array' })).blob;
+    const n = docxParagraphs(parseXml(await (await JSZip.loadAsync(doc)).file('word/document.xml').async('string'))).length;
+    expect(await paintedParagraphs(doc)).toEqual([...Array(n).keys()]);
+  });
+
+  it('odt: igual', async () => {
+    const doc = (await convertOdt(ejemplo('Ejemplo_libreoffice_code.odt'), { render: fakeRender, outputType: 'uint8array' })).blob;
+    const n = odtParagraphs(parseXml(await (await JSZip.loadAsync(doc)).file('content.xml').async('string'))).length;
+    expect(await paintedParagraphs(doc, renderOdtForViewer)).toEqual([...Array(n).keys()]);
+  });
+
+  it('docx: la ecuación insertada se pinta con su posición', async () => {
+    const doc = (await convertDocx(ejemplo('Ejemplo_word_code.docx'), { render: fakeRender, outputType: 'uint8array' })).blob;
+    const { bytes } = await insertDocEquation(doc, 'docx', { paragraph: 2, after: false }, {
+      ...fakeRender({ source: 'z', mode: 'tex', fontSize: 12 }),
+      png: pngWith({}), widthPt: 10, heightPt: 10, depthPt: 2, source: 'z', name: '',
+    });
+    expect(await paintedIndices(bytes)).toEqual((await listDocEquations(bytes, 'docx')).map(e => e.index));
+  });
+});
 
 describe('visor del documento', () => {
   it('cada imagen apunta a su ecuación por una relación propia', async () => {
