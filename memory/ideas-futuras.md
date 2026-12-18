@@ -79,9 +79,8 @@ ecuación por su código o su nombre; en el documento se ve dónde está y qué 
 
 ## Visor para presentaciones (.pptx y .odp)
 
-Siguiente paso pedido por el usuario (diciembre de 2026), después de probar crear y
-borrar ecuaciones: un visor con las mismas características (elegir, cambiar, crear y
-borrar) para PowerPoint y para las presentaciones de LibreOffice.
+**Hecho** (diciembre de 2026): ver [[presentaciones]]. Sigue pendiente la conversión
+$$…$$ → SVG en presentaciones.
 
 ## Lo que queda de la lista de mejoras (diciembre de 2026)
 

@@ -5,7 +5,8 @@ metadata:
   type: project
 ---
 
-Desde la 0.9: «Editar ecuaciones de un documento» abre un .docx/.odt con las
+Desde la 0.9: «Editar ecuaciones de un documento» (desde diciembre de 2026, «Abrir
+documento o presentación», decidido por el usuario) abre un .docx/.odt con las
 ecuaciones ya en imagen (SVG o PNG con metadatos), deja elegir una, editarla y
 sustituirla **sobre el original**. Lo decidió el usuario en diciembre de 2026, junto
 con que de momento solo funcione en Chrome y Edge (File System Access API).

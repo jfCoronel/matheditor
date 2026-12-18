@@ -1245,6 +1245,49 @@ html.dark .hw-msg.warn { color: #f0c76a; background: #3a2d0c; border-color: #6b5
   white-space: nowrap;
 }
 .doc-viewer-title.placing { color: var(--info-text); }
+/* En una diapositiva, un punto: allí irá el centro de la ecuación */
+.doc-place-point {
+  position: absolute;
+  width: 14px; height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 2px solid var(--info-text);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--info-text) 25%, transparent);
+  pointer-events: none;
+}
+.doc-place-point span {
+  position: absolute;
+  left: 16px; top: -4px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--info-text);
+  color: white;
+  font: 600 10px var(--font-sans);
+  white-space: nowrap;
+}
+
+/* ── Presentaciones (presViewer.js): cada diapositiva, a su tamaño y escalada ── */
+.doc-viewer-body .pres-wrapper { padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 34px; }
+.doc-viewer-body .pres-slide {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  box-sizing: border-box;
+  color: black;
+  font-family: sans-serif;
+  box-shadow: 0 1px 6px rgba(0,0,0,.18);
+}
+.doc-viewer-body .pres-wrapper .doc-page-label { margin: -26px 0 0; }
+.pres-slide .pres-shape { box-sizing: border-box; overflow: hidden; }
+.pres-slide .pres-text { box-sizing: border-box; width: 100%; height: 100%; display: flex; flex-direction: column; overflow-wrap: break-word; }
+.pres-slide .pres-p { margin: 0; }
+.pres-slide .pres-bullet { display: inline-block; min-width: 1em; text-indent: 0; }
+.pres-slide .pres-missing { background: repeating-linear-gradient(45deg, #eee 0 6px, #f8f8f8 6px 12px); }
+.pres-slide .pres-table { border-collapse: collapse; width: 100%; height: 100%; table-layout: fixed; }
+.pres-slide .pres-table td { border: 0.75pt solid #999; padding: 0; vertical-align: top; }
+.pres-slide .pres-shape p { margin: 0; }
+.pres-slide .pres-shape ul { margin: 0; padding-left: 1.1em; list-style: disc; }
+.pres-slide img { display: block; }
 /* .odt: lo pintamos nosotros (odtViewer.js), una sola página larga */
 .doc-viewer-body .odt-wrapper { padding: 20px 12px; display: flex; flex-direction: column; align-items: center; gap: 34px; }
 .doc-viewer-body .odt-page {

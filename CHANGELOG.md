@@ -5,6 +5,16 @@ en uso aparece en el pie de la página.
 
 ## Sin publicar
 
+- **Presentaciones** de PowerPoint (.pptx) e Impress (.odp): se abren con el botón
+  «Abrir documento o presentación» (antes «Editar ecuaciones de un documento») y
+  se ven en un visor propio, diapositiva a diapositiva, con su fondo, sus imágenes,
+  sus líneas y su texto. Sus ecuaciones se cambian, se crean y se borran como en
+  los documentos. Una ecuación nueva queda centrada en el punto de la diapositiva
+  que se pulse.
+- Se pueden abrir documentos y presentaciones **sin ecuaciones**, para crear la
+  primera.
+- El diálogo para abrir el documento ya no deja en gris, en macOS, el último
+  archivo guardado desde la app.
 - **Crear y borrar ecuaciones** desde el visor del documento (.docx y .odt).
   «Nueva ecuación» deja elegir en el documento dónde va (una línea marca el sitio,
   antes o después de cada párrafo); allí se escribe la del editor como ecuación aparte,

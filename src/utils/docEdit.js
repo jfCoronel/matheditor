@@ -22,14 +22,15 @@ import { ODF, addManifestEntry, frameXml, styleXml, STYLE_NAME, automaticStyles,
 import { parseFragment as wordFragment } from './ooxml.js';
 import { imageBytes, liveHrefs, partPath as odtPart } from './odtRevert.js';
 import { AppError } from './appError.js';
+import { listPptx, updatePptx, insertPptx, deletePptx, listOdp, insertOdp, odpFrames } from './presEdit.js';
 
 const DOCX = { doc: 'word/document.xml', rels: 'word/_rels/document.xml.rels', types: '[Content_Types].xml' };
 const ODT  = { content: 'content.xml', styles: 'styles.xml', manifest: 'META-INF/manifest.xml' };
-const IMAGE_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image';
+export const IMAGE_REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/image';
 
 export const docKind = name => {
   const ext = String(name).split('.').pop().toLowerCase();
-  return ext === 'docx' || ext === 'odt' ? ext : null;
+  return ['docx', 'odt', 'pptx', 'odp'].includes(ext) ? ext : null;
 };
 
 // ------------------------------------------------------------------ listing
@@ -40,10 +41,15 @@ export const docKind = name => {
  */
 export async function listDocEquations(data, kind) {
   const zip = await JSZip.loadAsync(data);
-  return kind === 'odt' ? listOdt(zip) : listDocx(zip);
+  switch (kind) {
+    case 'odt':  return listOdt(zip);
+    case 'pptx': return listPptx(zip);
+    case 'odp':  return listOdp(zip);
+    default:     return listDocx(zip);
+  }
 }
 
-async function itemFor(index, path, bytes, entryOrNull) {
+export async function itemFor(index, path, bytes, entryOrNull) {
   const { meta, raster } = parseImageForLatex(bytes);
   if (!meta?.formula) return null;
   const name = path ? path.split('/').pop() : `#${index + 1}`;
@@ -80,9 +86,9 @@ async function listDocx(zip) {
 export const odtFrames = doc =>
   findAll(doc.documentElement, ODF.draw, 'frame').filter(f => findAll(f, ODF.draw, 'image')[0]);
 
-async function listOdt(zip) {
+export async function listOdt(zip, framesOf = odtFrames) {
   const doc = parseXml(await requireEntry(zip, ODT.content).async('string'));
-  const frames = odtFrames(doc);
+  const frames = framesOf(doc);
   const items = [];
   for (let i = 0; i < frames.length; i++) {
     const found = await imageBytes(zip, findAll(frames[i], ODF.draw, 'image')[0]);
@@ -93,7 +99,7 @@ async function listOdt(zip) {
   return items;
 }
 
-function requireEntry(zip, path) {
+export function requireEntry(zip, path) {
   const entry = zip.file(path);
   if (!entry) throw new AppError('invalid-doc', { path });
   return entry;
@@ -122,13 +128,17 @@ export function findSameEquation(old, equations) {
  */
 export async function updateDocEquation(data, kind, index, eq) {
   const zip = await JSZip.loadAsync(data);
-  if (kind === 'odt') await updateOdt(zip, index, eq);
-  else                await updateDocx(zip, index, eq);
+  switch (kind) {
+    case 'odt':  await updateOdt(zip, index, eq); break;
+    case 'pptx': await updatePptx(zip, index, eq); break;
+    case 'odp':  await updateOdt(zip, index, eq, odpFrames); break;
+    default:     await updateDocx(zip, index, eq);
+  }
   return pack(zip, kind);
 }
 
-async function pack(zip, kind) {
-  if (kind === 'odt') {
+export async function pack(zip, kind) {
+  if (kind === 'odt' || kind === 'odp') {
     // The mimetype entry must stay first and uncompressed for the package to be recognised.
     const mimetype = zip.file('mimetype');
     if (mimetype) zip.file('mimetype', await mimetype.async('string'), { compression: 'STORE' });
@@ -140,14 +150,29 @@ async function pack(zip, kind) {
 }
 
 // 'eq-3' -> 'eq-3', or 'eq-3-2', 'eq-3-3'… if those files exist already
-function freeBase(zip, dir, base, exts) {
+export function freeBase(zip, dir, base, exts) {
   for (let n = 1; ; n++) {
     const name = n === 1 ? base : `${base}-${n}`;
     if (exts.every(ext => !zip.file(`${dir}${name}.${ext}`))) return name;
   }
 }
 
-const baseFor = eq => `eq-${safeName(eq.name || 'ecuacion')}`;
+export const baseFor = eq => `eq-${safeName(eq.name || 'ecuacion')}`;
+
+// Apunta un a:blip al PNG de respaldo y, en su extensión, al SVG (la añade si es un
+// PNG pegado, para que desde ahora se vea vectorial)
+export function pointBlip(doc, blip, pngRid, svgRid) {
+  blip.setAttributeNS(NS.r, 'r:embed', pngRid);
+  let svgBlip = findAll(blip, NS.asvg, 'svgBlip')[0];
+  if (!svgBlip) {
+    let extLst = childrenNS(blip, NS.a, 'extLst')[0];
+    if (!extLst) extLst = blip.appendChild(doc.createElementNS(NS.a, 'a:extLst'));
+    const ext = extLst.appendChild(doc.createElementNS(NS.a, 'a:ext'));
+    ext.setAttribute('uri', SVG_EXT_URI);
+    svgBlip = ext.appendChild(doc.createElementNS(NS.asvg, 'asvg:svgBlip'));
+  }
+  svgBlip.setAttributeNS(NS.r, 'r:embed', svgRid);
+}
 
 async function updateDocx(zip, index, eq) {
   const doc     = parseXml(await requireEntry(zip, DOCX.doc).async('string'));
@@ -171,16 +196,7 @@ async function updateDocx(zip, index, eq) {
 
   // 2. Point the picture at them. A pasted PNG has no SVG extension yet: add it,
   //    so the equation becomes vector in Word from now on.
-  blip.setAttributeNS(NS.r, 'r:embed', pngRid);
-  let svgBlip = findAll(blip, NS.asvg, 'svgBlip')[0];
-  if (!svgBlip) {
-    let extLst = childrenNS(blip, NS.a, 'extLst')[0];
-    if (!extLst) extLst = blip.appendChild(doc.createElementNS(NS.a, 'a:extLst'));
-    const ext = extLst.appendChild(doc.createElementNS(NS.a, 'a:ext'));
-    ext.setAttribute('uri', SVG_EXT_URI);
-    svgBlip = ext.appendChild(doc.createElementNS(NS.asvg, 'asvg:svgBlip'));
-  }
-  svgBlip.setAttributeNS(NS.r, 'r:embed', svgRid);
+  pointBlip(doc, blip, pngRid, svgRid);
 
   // 3. Real size. A crop left over from the old picture would cut the new one.
   for (const sr of findAll(drawing, NS.a, 'srcRect')) sr.parentNode.removeChild(sr);
@@ -221,7 +237,7 @@ function dropUnusedDocx(zip, doc, relsDoc, rels, rids) {
   }
 }
 
-async function ensureContentTypesPart(zip, extensions) {
+export async function ensureContentTypesPart(zip, extensions) {
   const ctDoc = parseXml(await requireEntry(zip, DOCX.types).async('string'));
   ensureContentTypes(ctDoc, extensions, []);
   zip.file(DOCX.types, serialize(ctDoc), NO_FOLDERS);
@@ -256,9 +272,9 @@ function setPosition(doc, run, halfPoints) {
   pos.setAttributeNS(NS.w, 'w:val', String(halfPoints));
 }
 
-async function updateOdt(zip, index, eq) {
+export async function updateOdt(zip, index, eq, frames = odtFrames) {
   const doc   = parseXml(await requireEntry(zip, ODT.content).async('string'));
-  const frame = odtFrames(doc)[index];
+  const frame = frames(doc)[index];
   if (!frame) throw new Error('equation-gone');
 
   // LibreOffice may keep a PNG copy next to the SVG as a second draw:image; the
@@ -288,7 +304,7 @@ async function updateOdt(zip, index, eq) {
 
 // Borra las imágenes de oldPaths que nadie usa ya, con su entrada del manifiesto, y
 // apunta en él la nueva (added), si hay
-async function dropUnusedOdt(zip, doc, oldPaths, added = null) {
+export async function dropUnusedOdt(zip, doc, oldPaths, added = null) {
   const stylesEntry = zip.file(ODT.styles);
   const stylesDoc   = stylesEntry ? parseXml(await stylesEntry.async('string')) : null;
   const live = liveHrefs([doc, stylesDoc]);
@@ -350,12 +366,15 @@ function* nearest(list, from) {
  * Pone una ecuación nueva en un párrafo propio, antes o después del párrafo
  * place.paragraph (su posición en docxParagraphs / odtParagraphs).
  *   place = { paragraph, after }
+ * En una presentación, centrada en un punto de una diapositiva (presEdit.js):
+ *   place = { slide, x, y }, con x e y en fracciones del ancho y el alto
  * -> { bytes, index }: el documento nuevo y la posición de la ecuación en él.
  * Throws Error('place-gone') when there is no paragraph at that position.
  */
 export async function insertDocEquation(data, kind, place, eq) {
   const zip = await JSZip.loadAsync(data);
-  const index = kind === 'odt' ? await insertOdt(zip, place, eq) : await insertDocx(zip, place, eq);
+  const insert = { odt: insertOdt, pptx: insertPptx, odp: insertOdp }[kind] ?? insertDocx;
+  const index = await insert(zip, place, eq);
   return { bytes: await pack(zip, kind), index };
 }
 
@@ -473,8 +492,12 @@ async function insertOdt(zip, place, eq) {
  */
 export async function deleteDocEquation(data, kind, index) {
   const zip = await JSZip.loadAsync(data);
-  if (kind === 'odt') await deleteOdt(zip, index);
-  else                await deleteDocx(zip, index);
+  switch (kind) {
+    case 'odt':  await deleteOdt(zip, index); break;
+    case 'pptx': await deletePptx(zip, index); break;
+    case 'odp':  await deleteOdt(zip, index, odpFrames); break;
+    default:     await deleteDocx(zip, index);
+  }
   return pack(zip, kind);
 }
 
@@ -505,9 +528,9 @@ async function deleteDocx(zip, index) {
   zip.file(DOCX.doc,  serialize(doc), NO_FOLDERS);
 }
 
-async function deleteOdt(zip, index) {
+export async function deleteOdt(zip, index, frames = odtFrames) {
   const doc   = parseXml(await requireEntry(zip, ODT.content).async('string'));
-  const frame = odtFrames(doc)[index];
+  const frame = frames(doc)[index];
   if (!frame) throw new Error('equation-gone');
 
   const oldPaths = findAll(frame, ODF.draw, 'image')

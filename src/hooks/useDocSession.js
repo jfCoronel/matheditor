@@ -36,7 +36,7 @@ async function changedOnDisk(s, file) {
 }
 
 /**
- * Editar ecuaciones dentro de un .docx o .odt y guardarlas sobre el original.
+ * Editar ecuaciones dentro de un .docx, .odt, .pptx u .odp y guardarlas sobre el original.
  *
  * Se trabaja con el acceso al archivo (File System Access API, solo Chrome y
  * Edge), no con una copia: así se puede escribir en el mismo sitio y saber si
@@ -114,17 +114,17 @@ export function useDocSession({ t, setStatus, buildEquation }) {
 
   const open = useCallback(async () => {
     if (!HAS_FILE_PICKERS) { setStatus(t.docEditUnsupported, 'err'); return; }
-    const picked = await pickDocument();
+    const picked = await pickDocument({ presentations: true });
     if (picked.status !== 'ok') return;
     try {
       setBusy(true);
       const { file, kind, bytes, equations } = await load(picked.handle);
-      if (!kind) { setStatus(t.unsupportedDoc(file.name.split('.').pop()), 'err'); return; }
-      if (!equations.length) { setStatus(t.docEditNoEquations(file.name), 'err'); return; }
+      if (!kind) { setStatus(t.docEditUnsupportedKind(file.name.split('.').pop()), 'err'); return; }
+      // Sin ecuaciones también se abre: se puede crear la primera
       setResume(null);
       const s = fresh(picked.handle, file, kind, bytes, equations);
       update(s);
-      setStatus(t.docEditChoose(file.name, equations.length), '');
+      setStatus(equations.length ? t.docEditChoose(file.name, equations.length) : t.docEditEmpty(file.name), '');
     } catch (e) {
       setStatus(t.errorProcessingDoc(errorText(e, t)), 'err');
     } finally {

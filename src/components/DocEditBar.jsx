@@ -5,7 +5,7 @@ import { Icon } from './Icon';
 // ecuación se están editando, y las acciones sobre él.
 // saveState: 'saving' | 'saved' | 'error' | null (la ecuación aún no se ha tocado)
 // Formatos en los que la ecuación se elige en el documento y no en una lista
-export const VIEWER_KINDS = new Set(['docx', 'odt']);
+export const VIEWER_KINDS = new Set(['docx', 'odt', 'pptx', 'odp']);
 
 const SAVE_ICON = { saving: 'loader-2', saved: 'check', error: 'alert-triangle' };
 

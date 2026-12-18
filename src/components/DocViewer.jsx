@@ -7,7 +7,11 @@ import { EquationNavigator } from './EquationNavigator';
 const RENDERERS = {
   docx: () => import('../utils/docViewer').then(m => ({ render: m.renderDocxForViewer })),
   odt:  () => import('../utils/odtViewer').then(m => ({ render: m.renderOdtForViewer, mounted: m.paginateByHeight })),
+  pptx: () => import('../utils/presViewer').then(m => ({ render: m.renderPptxForViewer, mounted: m.fitSlides })),
+  odp:  () => import('../utils/presViewer').then(m => ({ render: m.renderOdpForViewer, mounted: m.fitSlides })),
 };
+const SLIDES = new Set(['pptx', 'odp']);
+const PAGES = '.docx-wrapper > section.docx, .odt-page, .pres-slide';
 const imageIndex = img => {
   const m = /\bmdx-eq-(\d+)\b/.exec(img?.className ?? '');
   return m ? Number(m[1]) : null;
@@ -15,7 +19,7 @@ const imageIndex = img => {
 
 // El número bajo cada página, para orientarse como en Word o Writer
 function labelPages(host, word) {
-  host.querySelectorAll('.docx-wrapper > section.docx, .odt-page').forEach((page, i) => {
+  host.querySelectorAll(PAGES).forEach((page, i) => {
     const label = document.createElement('div');
     label.className = 'doc-page-label';
     label.textContent = `${word} ${i + 1}`;
@@ -26,7 +30,7 @@ function labelPages(host, word) {
 // La página (en el visor) de cada imagen de ecuación
 function pagesOfImages(host) {
   const pageOf = new Map();
-  host.querySelectorAll('.docx-wrapper > section.docx, .odt-page').forEach((page, i) => {
+  host.querySelectorAll(PAGES).forEach((page, i) => {
     for (const img of page.querySelectorAll('img.mdx-eq')) pageOf.set(imageIndex(img), i + 1);
   });
   return pageOf;
@@ -64,6 +68,19 @@ function patchImage(img, image) {
     el.style.width  = `${image.widthPt}pt`;
     el.style.height = `${image.heightPt}pt`;
   }
+}
+
+// En una presentación, el punto de la diapositiva bajo el puntero:
+// -> { slide, x, y } (x e y en fracciones de la diapositiva) y dónde pintar la marca
+function pointAt(host, target, cx, cy) {
+  const slide = target.closest?.('.pres-slide');
+  if (!slide || !host.contains(slide)) return null;
+  const r = slide.getBoundingClientRect();
+  return {
+    slide: Number(slide.dataset.slide),
+    x: Math.min(1, Math.max(0, (cx - r.left) / r.width)),
+    y: Math.min(1, Math.max(0, (cy - r.top) / r.height)),
+  };
 }
 
 // Dónde iría una ecuación nueva según el puntero: el párrafo bajo él (o el más
@@ -136,7 +153,7 @@ export function DocViewer({ name, kind, bytes, drawn, items, onSelect, onFailed,
       host.replaceChildren(...nodes);
       host.hidden = false;           // lo que queda por hacer necesita medir
       mounted?.(host);
-      labelPages(host, t.docPage);
+      labelPages(host, SLIDES.has(kind) ? t.docSlide : t.docPage);
       setPageOf(pagesOfImages(host));
       drawnItems.current = new Map(items.map(i => [i.index, itemImage(i)?.key]));
       if (!firstPaint.current) host.scrollTop = scroll;   // recargado: seguir donde estaba
@@ -195,7 +212,14 @@ export function DocViewer({ name, kind, bytes, drawn, items, onSelect, onFailed,
     return () => window.removeEventListener('keydown', onKey);
   }, [placing]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const slides = SLIDES.has(kind);
   const showMark = e => {
+    if (slides) {
+      const point = placing && pointAt(hostRef.current, e.target, e.clientX, e.clientY);
+      const stage = stageRef.current.getBoundingClientRect();
+      setMark(point ? { point: true, top: e.clientY - stage.top, left: e.clientX - stage.left } : null);
+      return;
+    }
     const place = placing && placeAt(hostRef.current, e.target, e.clientY);
     if (!place) { setMark(null); return; }
     const stage = stageRef.current.getBoundingClientRect();
@@ -229,7 +253,7 @@ export function DocViewer({ name, kind, bytes, drawn, items, onSelect, onFailed,
             </button>
           </div>
         )}
-        <span className={`doc-viewer-title${placing ? ' placing' : ''}`}>{placing ? t.docPlaceHint : t.docViewerTitle(name, items.length)}</span>
+        <span className={`doc-viewer-title${placing ? ' placing' : ''}`}>{placing ? (slides ? t.docPlaceHintSlide : t.docPlaceHint) : t.docViewerTitle(name, items.length)}</span>
       </div>
       {state === 'loading' && <div className="doc-viewer-msg"><Icon name="loader-2" />{t.docViewerLoading}</div>}
       {state === 'error' && <div className="doc-viewer-msg err">{t.docViewerError}</div>}
@@ -245,6 +269,11 @@ export function DocViewer({ name, kind, bytes, drawn, items, onSelect, onFailed,
             onClick={e => {
               if (!placing) { pickFrom(e.target); return; }
               e.preventDefault();
+              if (slides) {
+                const point = pointAt(hostRef.current, e.target, e.clientX, e.clientY);
+                if (point) onPlace(point);
+                return;
+              }
               const place = placeAt(hostRef.current, e.target, e.clientY);
               if (place) onPlace({ paragraph: place.paragraph, after: place.after });
             }}
@@ -253,11 +282,15 @@ export function DocViewer({ name, kind, bytes, drawn, items, onSelect, onFailed,
             onScroll={placing ? () => setMark(null) : undefined}
             onKeyDown={e => { if (!placing && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pickFrom(e.target); } }}
           />
-          {placing && mark && (
+          {placing && mark && (mark.point ? (
+            <div className="doc-place-point" style={{ top: mark.top, left: mark.left }} aria-hidden="true">
+              <span>{t.docPlaceHere}</span>
+            </div>
+          ) : (
             <div className="doc-place-mark" style={{ top: mark.top, left: mark.left, width: mark.width }} aria-hidden="true">
               <span>{t.docPlaceHere}</span>
             </div>
-          )}
+          ))}
         </div>
       </div>
     </div>

@@ -16,8 +16,10 @@ const TABLE = 'urn:oasis:names:tc:opendocument:xmlns:table:1.0';
 
 // ------------------------------------------------------------------ estilos
 
+const GENERIC = { swiss: 'sans-serif', roman: 'serif', modern: 'monospace', script: 'cursive', decorative: 'fantasy' };
+
 // Estilos con nombre (styles.xml y los automáticos de content.xml), por familia
-function collectStyles(docs) {
+export function collectStyles(docs) {
   const styles = new Map();          // 'familia:nombre' -> elemento style:style
   const defaults = new Map();        // familia -> style:default-style
   const fonts = new Map();           // nombre de fuente -> familia CSS
@@ -27,8 +29,13 @@ function collectStyles(docs) {
       styles.set(`${s.getAttributeNS(ODF.style, 'family')}:${s.getAttributeNS(ODF.style, 'name')}`, s);
     for (const s of findAll(doc.documentElement, ODF.style, 'default-style'))
       defaults.set(s.getAttributeNS(ODF.style, 'family'), s);
-    for (const f of findAll(doc.documentElement, ODF.style, 'font-face'))
-      fonts.set(f.getAttributeNS(ODF.style, 'name'), f.getAttributeNS(ODF.svg, 'font-family'));
+    for (const f of findAll(doc.documentElement, ODF.style, 'font-face')) {
+      // Con su familia genérica detrás: si la letra no está instalada, al menos se
+      // parece (sin ella, el navegador pone una con serifa)
+      const generic = GENERIC[f.getAttributeNS(ODF.style, 'font-family-generic')];
+      const family = f.getAttributeNS(ODF.svg, 'font-family');
+      fonts.set(f.getAttributeNS(ODF.style, 'name'), generic ? `${family}, ${generic}` : family);
+    }
   }
   return { styles, defaults, fonts };
 }
@@ -37,7 +44,7 @@ const prop = (el, ns, name) => el?.getAttributeNS(ns, name) || null;
 const child = (el, name) => el && Array.from(el.children).find(c => c.namespaceURI === ODF.style && c.localName === name);
 
 // CSS de un estilo, heredando de sus padres y del estilo por defecto de la familia
-function styleCss(ctx, family, name, cache = ctx.cache) {
+export function styleCss(ctx, family, name, cache = ctx.cache) {
   const key = `${family}:${name ?? ''}`;
   if (cache.has(key)) return cache.get(key);
   const chain = [];
@@ -58,7 +65,12 @@ function styleCss(ctx, family, name, cache = ctx.cache) {
       const italic = prop(t, ODF.fo, 'font-style');    if (italic) css.fontStyle = italic;
       const size   = prop(t, ODF.fo, 'font-size');     if (size) css.fontSize = size.endsWith('%') ? `${parseFloat(size) / 100}em` : size;
       const color  = prop(t, ODF.fo, 'color');         if (color) css.color = color;
-      const font   = prop(t, ODF.style, 'font-name');  if (font && ctx.fonts.get(font)) css.fontFamily = ctx.fonts.get(font);
+      const font   = prop(t, ODF.style, 'font-name');
+      if (font && ctx.fonts.get(font)) {
+        const f = ctx.fonts.get(font);
+        css.fontFamily = ctx.fallbackFont && !f.includes(',') ? `${f}, ${ctx.fallbackFont}` : f;
+      }
+      const transform = prop(t, ODF.fo, 'text-transform');  if (transform) css.textTransform = transform;
       const under  = prop(t, ODF.style, 'text-underline-style');
       const strike = prop(t, ODF.style, 'text-line-through-style');
       if (under)  css.underline = under !== 'none';
@@ -87,7 +99,7 @@ function styleCss(ctx, family, name, cache = ctx.cache) {
 
 const NOT_CSS = new Set(['underline', 'strike', 'breakBefore', 'breakAfter']);
 
-function applyCss(el, css) {
+export function applyCss(el, css) {
   for (const [k, v] of Object.entries(css)) {
     if (v == null || NOT_CSS.has(k)) continue;
     el.style[k] = v;
@@ -98,14 +110,14 @@ function applyCss(el, css) {
 
 // ------------------------------------------------------------------ contenido
 
-const mimeOf = (bytes, declared) => {
+export const mimeOf = (bytes, declared) => {
   if (declared) return declared;
   if (bytes[0] === 0x89 && bytes[1] === 0x50) return 'image/png';
   if (bytes[0] === 0xff && bytes[1] === 0xd8) return 'image/jpeg';
   return 'image/svg+xml';
 };
 
-function dataUri(bytes, mime) {
+export function dataUri(bytes, mime) {
   let bin = '';
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return `data:${mime};base64,${btoa(bin)}`;
@@ -251,7 +263,7 @@ async function renderNode(ctx, node) {
   }
 }
 
-async function renderChildren(ctx, node, into) {
+export async function renderChildren(ctx, node, into) {
   for (const c of Array.from(node.childNodes)) {
     const out = await renderNode(ctx, c);
     if (out) into.appendChild(out);

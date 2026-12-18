@@ -9,3 +9,4 @@
 - [Ideas para el futuro](ideas-futuras.md) — importar ecuaciones nativas de Word, visor del documento para elegir la ecuación, mejoras pendientes
 - [Editar ecuaciones dentro de un documento](doc-edicion.md) — guardar sobre el original, identificación por posición, imágenes compartidas, Word abierto, visor del documento
 - [Plan de la versión estable 1.0](version-estable.md) — qué entra en la 1.0 y qué queda para después
+- [Presentaciones (.pptx y .odp)](presentaciones.md) — visor propio y ecuación nueva centrada donde se pulse; decisiones del usuario

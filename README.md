@@ -49,9 +49,11 @@ para cambiar una coma hay que volver a escribirla entera. MathEditor resuelve es
   `$$$…$$$` (AsciiMath) pasa a ser su imagen, numerada, en el mismo sitio; y las
   imágenes vuelven a ser código. El resultado se guarda junto al original como
   `*_svg` o `*_code`.
-- **Edita ecuaciones dentro de un documento** (`.docx` y `.odt`): se abre el
-  documento, se pulsa la ecuación en sus páginas, se edita y se guarda sola en el
-  archivo. Con navegador de ecuaciones, deshacer paso a paso
+- **Edita ecuaciones dentro de un documento o una presentación** (`.docx`, `.odt`,
+  `.pptx` y `.odp`): se abre el archivo, se pulsa la ecuación en sus páginas o
+  diapositivas, se edita y se guarda sola en el archivo. También se crean ecuaciones
+  nuevas (en un párrafo propio, o en el punto pulsado de la diapositiva) y se
+  borran. Con navegador de ecuaciones, deshacer paso a paso
   y recarga automática si el documento cambia en Word.
 - **Escritura a mano**: se dibuja la ecuación y Gemini la convierte en código, con la
   API key de Gemini del propio usuario (se guarda solo en su navegador).
@@ -79,9 +81,10 @@ ecuación vuelve al editor.
 vaya cada fórmula y se pulsa *Código → SVG*. Para seguir trabajando con el código se
 usa *SVG, PNG → código*.
 
-**Retocar las ecuaciones de un documento.** *Editar ecuaciones de un documento*, se
-pulsa la ecuación en la vista del documento y se edita: el archivo se actualiza
-mientras se escribe.
+**Retocar las ecuaciones de un documento o una presentación.** *Abrir documento o
+presentación*, se pulsa la ecuación en la vista del archivo y se edita: el archivo se
+actualiza mientras se escribe. Con *Nueva ecuación* se añade una y con *Borrar* se
+quita la elegida.
 
 ## Navegadores
 

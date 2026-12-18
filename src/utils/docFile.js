@@ -26,19 +26,26 @@ const OPEN_TYPES = [{
   accept: { [MIME.docx]: ['.docx'], [MIME.odt]: ['.odt'] },
 }];
 
+// Para editar ecuaciones el diálogo va sin filtro de tipos. Con filtro, macOS deja
+// en gris un archivo recién guardado por la app hasta que lo vuelve a catalogar
+// (Chrome lo escribe como un archivo nuevo) y hay que insistir varias veces para
+// elegirlo. La extensión se comprueba después de elegirlo (docKind).
+const EDIT_PICKER = { id: 'matheditor-edit' };
+
 export const HAS_FILE_PICKERS =
   typeof window !== 'undefined' && !!window.showSaveFilePicker && !!window.showOpenFilePicker && !isSafari;
 
 /**
- * Opens the document picker.
+ * Opens the document picker. With presentations: true (editing equations), any
+ * file can be chosen and the caller checks its kind: .docx, .odt, .pptx or .odp.
  * -> { status: 'ok', file, handle } — the handle is what anchors the save dialog
  *    to the same folder, so it travels with the file all the way to saveDocument
  * -> { status: 'aborted' } | { status: 'unavailable' } (caller falls back to <input>)
  */
-export async function pickDocument() {
+export async function pickDocument({ presentations = false } = {}) {
   if (!HAS_FILE_PICKERS) return { status: 'unavailable' };
   try {
-    const [handle] = await window.showOpenFilePicker({ multiple: false, types: OPEN_TYPES });
+    const [handle] = await window.showOpenFilePicker({ multiple: false, ...(presentations ? EDIT_PICKER : { types: OPEN_TYPES }) });
     return { status: 'ok', handle, file: await handle.getFile() };
   } catch (e) {
     if (e.name === 'AbortError') return { status: 'aborted' };
