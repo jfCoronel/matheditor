@@ -25,6 +25,7 @@ export const MSG = {
     noFile: 'Falta el documento',
     notFound: f => `No existe el archivo ${f}`,
     notDoc: f => `${f}: solo se admiten documentos .docx y .odt`,
+    notEditable: f => `${f}: solo se admiten documentos (.docx, .odt) y presentaciones (.pptx, .odp)`,
     noSource: 'Falta la ecuación: --latex "…" o --asciimath "…"',
     bothSources: 'Indica solo una de --latex y --asciimath',
     badEq: n => `--eq necesita la posición de una ecuación (1, 2, 3…), no «${n}»`,
@@ -48,6 +49,7 @@ export const MSG = {
     noFile: 'Missing document',
     notFound: f => `File not found: ${f}`,
     notDoc: f => `${f}: only .docx and .odt documents are supported`,
+    notEditable: f => `${f}: only documents (.docx, .odt) and presentations (.pptx, .odp) are supported`,
     noSource: 'Missing equation: --latex "…" or --asciimath "…"',
     bothSources: 'Give only one of --latex and --asciimath',
     badEq: n => `--eq needs the position of an equation (1, 2, 3…), not "${n}"`,
@@ -103,10 +105,13 @@ export function createCommands(lang = systemLang()) {
     return n;
   }
 
-  async function readDocument(path) {
+  // Convertir y devolver a código, solo documentos de texto; listar y cambiar
+  // ecuaciones, también presentaciones
+  async function readDocument(path, { presentations = false } = {}) {
     if (!path) throw new UsageError(m.noFile);
     const kind = docKind(path);
-    if (!kind) throw new UsageError(m.notDoc(path));
+    if (!kind) throw new UsageError(presentations ? m.notEditable(path) : m.notDoc(path));
+    if (!presentations && kind !== 'docx' && kind !== 'odt') throw new UsageError(m.notDoc(path));
     return { kind, bytes: new Uint8Array(await readFile(path)) };
   }
 
@@ -163,7 +168,7 @@ export function createCommands(lang = systemLang()) {
   }
 
   async function list(file) {
-    const { kind, bytes } = await readDocument(file);
+    const { kind, bytes } = await readDocument(file, { presentations: true });
     const equations = (await listDocEquations(bytes, kind)).map(describe);
     const text = equations.length
       ? equations.map(e => `${String(e.eq).padStart(3)}  ${(e.name ?? '—').padEnd(8)} ${e.mode === 'asciimath' ? 'AsciiMath' : 'LaTeX    '}  ${e.code}`).join('\n')
@@ -172,7 +177,7 @@ export function createCommands(lang = systemLang()) {
   }
 
   async function set(file, values) {
-    const { kind, bytes } = await readDocument(file);
+    const { kind, bytes } = await readDocument(file, { presentations: true });
     const n = Number(values.eq);
     if (!Number.isInteger(n) || n < 1) throw new UsageError(m.badEq(values.eq));
     const { source, mode } = sourceOf(values);

@@ -32,6 +32,8 @@ Recommended workflow to add equations to a document:
    original document and convert again (formulas that fail stay as text in the output, with a comment).
    To check a formula beforehand, use render_equation without an output path.
 3. To change one equation afterwards: list_equations to find its position, then set_equation.
+   These two also work on presentations (.pptx from PowerPoint, .odp from Impress) holding MathEditor
+   equations; convert_document does not.
 
 Paths: use absolute paths; relative ones are resolved against the server's working directory.`;
 
@@ -108,9 +110,9 @@ server.registerTool('revert_document', {
 
 server.registerTool('list_equations', {
   title: 'List the equations in a document',
-  description: 'Lists the MathEditor equations in a .docx or .odt document, in order: position (eq, used by '
+  description: 'Lists the MathEditor equations in a .docx or .odt document (or a .pptx or .odp presentation), in order: position (eq, used by '
     + 'set_equation), name, mode (tex or asciimath), source code, display or inline, size and font.',
-  inputSchema: { path: z.string().describe('Absolute path of the .docx or .odt document') },
+  inputSchema: { path: z.string().describe('Absolute path of the .docx, .odt, .pptx or .odp file') },
   annotations: { readOnlyHint: true, openWorldHint: false },
 }, ({ path }) => oneAtATime(expand(path), () => respond(() => commands.list(expand(path)))));
 
@@ -120,7 +122,7 @@ server.registerTool('set_equation', {
     + 'Modifies the document in place unless output is given. Name, size, font and style are kept unless given. '
     + 'If the new formula does not typeset, the document is not touched and the MathJax error is returned.',
   inputSchema: {
-    path:   z.string().describe('Absolute path of the .docx or .odt document'),
+    path:   z.string().describe('Absolute path of the .docx, .odt, .pptx or .odp file'),
     eq:     z.number().int().positive().describe('Position of the equation, from list_equations (1 = first)'),
     ...sourceSchema,
     ...styleSchema,

@@ -8,8 +8,8 @@ authors:
     alias: "jfCoronel"
     orcid: "https://orcid.org/0000-0002-7732-1334"
     affiliation: "Departamento de Ingeniería Energética, Universidad de Sevilla"
-version: "1.3.2"
-date-released: "2026-12-09"
+version: "1.4.0"
+date-released: "2026-12-18"
 license: MIT
 # DOI de todas las versiones (concept DOI): siempre lleva a la última
 doi: "10.5281/zenodo.24825163"
@@ -21,8 +21,9 @@ abstract: >-
   images that keep their source code inside, so they remain editable after being
   pasted into Word, LibreOffice, PowerPoint or Keynote. It also converts every
   $$…$$ expression in a .docx or .odt document into numbered images and back,
-  and edits equations directly inside a document. It works offline as a
-  progressive web app.
+  and changes, creates and deletes equations directly inside a document or a
+  PowerPoint or Impress presentation (.pptx, .odp), shown in a built-in viewer.
+  It works offline as a progressive web app.
 keywords:
   - equation editor
   - LaTeX
@@ -33,3 +34,5 @@ keywords:
   - LibreOffice
   - docx
   - odt
+  - pptx
+  - odp

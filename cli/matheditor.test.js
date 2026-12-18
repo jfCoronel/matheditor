@@ -19,7 +19,7 @@ const run = (...args) => {
 
 beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), 'matheditor-cli-'));
-  for (const f of ['Ejemplo_word_code.docx', 'Ejemplo_libreoffice_code.odt']) copyFileSync(join(EJEMPLOS, f), join(dir, f));
+  for (const f of ['Ejemplo_word_code.docx', 'Ejemplo_libreoffice_code.odt', 'Ejemplo de powerpoint.pptx', 'Ejemplo de libreoffice impress.odp']) copyFileSync(join(EJEMPLOS, f), join(dir, f));
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
@@ -63,6 +63,22 @@ describe.each([['docx', 'Ejemplo_word'], ['odt', 'Ejemplo_libreoffice']])('mathe
     const { status, out } = run('revert', `${base}_svg.${ext}`);
     expect(status).toBe(0);
     expect(out.restored).toBe(5);
+  });
+});
+
+describe.each([['pptx', 'Ejemplo de powerpoint'], ['odp', 'Ejemplo de libreoffice impress']])('matheditor con .%s', (ext, base) => {
+  it('list y set funcionan con presentaciones', () => {
+    const antes = run('list', `${base}.${ext}`);
+    expect(antes.status).toBe(0);
+    expect(antes.out.count).toBeGreaterThan(0);
+    const { status } = run('set', `${base}.${ext}`, '--eq', '1', '--latex', 'x^2+y^2=1');
+    expect(status).toBe(0);
+    expect(run('list', `${base}.${ext}`).out.equations[0].code).toBe('x^2+y^2=1');
+  });
+
+  it('convert no admite presentaciones', () => {
+    const { status } = run('convert', `${base}.${ext}`);
+    expect(status).toBe(1);
   });
 });
 

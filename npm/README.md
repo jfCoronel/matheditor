@@ -23,6 +23,8 @@ npx @jfcoronel/matheditor render --latex 'E=mc^2' -o eq.svg   # or .png; without
 npx @jfcoronel/matheditor --help
 ```
 
+`list` and `set` also work on PowerPoint and Impress presentations (`.pptx`, `.odp`).
+
 Or install it once: `npm install -g @jfcoronel/matheditor`, then use `matheditor …`.
 
 In the document, write each formula as `$$…$$` (LaTeX) or `$$$…$$$` (AsciiMath). With no

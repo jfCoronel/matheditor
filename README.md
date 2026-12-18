@@ -125,7 +125,7 @@ node cli/matheditor.js --help                  # todas las opciones (--font, --s
 ```
 
 Con `npm link` queda instalado como `matheditor` en todo el sistema. Funciona con
-`.docx` y `.odt`. Códigos de salida: `0` bien, `1` error de uso o de archivo, `2`
+`.docx` y `.odt`; `list` y `set`, también con presentaciones (`.pptx` y `.odp`). Códigos de salida: `0` bien, `1` error de uso o de archivo, `2`
 alguna fórmula no se ha podido convertir (el documento se guarda igual, con la
 fórmula como texto y un comentario con el error).
 

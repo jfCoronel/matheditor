@@ -3,8 +3,14 @@
 Novedades de cada versión de [MathEditor](https://matheditor.jfcoronel.org). La versión
 en uso aparece en el pie de la página.
 
-## Sin publicar
+## 1.4.0 — 2026-12-18
 
+- **Crear y borrar ecuaciones** desde el visor del documento (.docx y .odt).
+  «Nueva ecuación» deja elegir en el documento dónde va (una línea marca el sitio,
+  antes o después de cada párrafo); allí se escribe la del editor como ecuación aparte,
+  con el formato de las demás, y queda elegida para seguir escribiéndola. «Borrar»
+  quita la que se edita, con su párrafo si estaba sola. Las dos cosas se pueden
+  deshacer.
 - **Presentaciones** de PowerPoint (.pptx) e Impress (.odp): se abren con el botón
   «Abrir documento o presentación» (antes «Editar ecuaciones de un documento») y
   se ven en un visor propio, diapositiva a diapositiva, con su fondo, sus imágenes,
@@ -15,12 +21,9 @@ en uso aparece en el pie de la página.
   primera.
 - El diálogo para abrir el documento ya no deja en gris, en macOS, el último
   archivo guardado desde la app.
-- **Crear y borrar ecuaciones** desde el visor del documento (.docx y .odt).
-  «Nueva ecuación» deja elegir en el documento dónde va (una línea marca el sitio,
-  antes o después de cada párrafo); allí se escribe la del editor como ecuación aparte,
-  con el formato de las demás, y queda elegida para seguir escribiéndola. «Borrar»
-  quita la que se edita, con su párrafo si estaba sola. Las dos cosas se pueden
-  deshacer.
+- En la **línea de comandos** y el **servidor MCP**, listar y cambiar ecuaciones
+  (`list`/`set`, `list_equations`/`set_equation`) funciona también con .pptx y
+  .odp. Convertir sigue siendo solo para .docx y .odt.
 - El navegador de ecuaciones sale en todos los documentos, no solo en los largos.
   Así no aparece y desaparece al crear o borrar ecuaciones. Se puede ocultar con
   su botón.
