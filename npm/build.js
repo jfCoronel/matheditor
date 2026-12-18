@@ -62,9 +62,10 @@ for (const f of ['matheditor.js', 'mcp.js']) {
 const pkg = {
   name: '@jfcoronel/matheditor',
   version: root.version,
-  description: 'Editable equations in Word (.docx) and LibreOffice (.odt) documents from LaTeX or AsciiMath: '
-    + 'command line and MCP server for AI assistants',
-  keywords: ['latex', 'asciimath', 'mathjax', 'equation', 'svg', 'docx', 'odt', 'word', 'libreoffice', 'mcp', 'mcp-server'],
+  description: 'Editable equations in Word (.docx) and LibreOffice (.odt) documents, and in PowerPoint (.pptx) '
+    + 'and Impress (.odp) presentations, from LaTeX or AsciiMath: command line and MCP server for AI assistants',
+  keywords: ['latex', 'asciimath', 'mathjax', 'equation', 'svg', 'docx', 'odt', 'pptx', 'odp', 'word', 'libreoffice',
+    'powerpoint', 'mcp', 'mcp-server'],
   homepage: 'https://matheditor.jfcoronel.org',
   repository: { type: 'git', url: 'git+https://github.com/jfCoronel/matheditor.git' },
   bugs: { url: 'https://github.com/jfCoronel/matheditor/issues' },
